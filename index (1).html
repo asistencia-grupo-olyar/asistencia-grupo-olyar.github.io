@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fichaje personal</title>
+<meta name="claude:search" content="App personal para marcar entrada y salida del trabajo desde el celular. Un botón grande registra la hora, muestra el tiempo trabajado hoy, en la semana y en el mes, con historial de solo lectura y control de ubicación contra el puesto de trabajo y exportación a CSV. Estilo de instrumento de precisión, gris aluminio con naranja. Reloj de fichar, control horario, registro de jornada.">
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fichaje">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111,#f1f1f2);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#c9cbcf,#2c2e33);--card:light-dark(#f6f6f7,#1c1d20);--acc:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px,env(safe-area-inset-right,0px)) clamp(20px,4vw,48px) max(5vw,16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-top:max(16px,env(safe-area-inset-top,0px))}
+h1{font-size:20px;font-weight:700;margin:0}
+h2{font-size:22px;font-weight:700;margin:0 0 14px;line-height:1.1}
+#date{color:var(--mute)}#date::first-letter{text-transform:uppercase}
+#clock{font-size:clamp(72px,22vw,148px);font-weight:500;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:18px 0 6px}
+#clock small{font-size:.32em;color:var(--mute);letter-spacing:0;margin-left:.15em}
+#status{font-size:18px;min-height:27px}
+#status b{color:var(--acc)}
+.scale{position:relative;height:64px;margin:26px 0 8px;border-top:3px solid var(--ink)}
+.tick{position:absolute;top:0;width:1px;height:12px;background:var(--ink)}
+.tick.big{height:22px;width:2px}
+.tick span{position:absolute;top:26px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.fill{position:absolute;top:-3px;left:0;height:3px;background:var(--acc)}
+.ptr{position:absolute;top:-14px;width:0;height:0;border:8px solid transparent;border-top:12px solid var(--acc);transform:translateX(-8px)}
+.goal{position:absolute;top:-3px;width:3px;height:40px;background:var(--acc);opacity:.35}
+#go{display:block;width:100%;min-height:88px;margin-top:18px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font:700 24px/1 Geist,system-ui,-apple-system,sans-serif;cursor:pointer;transition:transform .1s}
+#go.on{background:var(--acc);color:#fff}
+#go:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.stats div{background:var(--bg);padding:16px 12px 16px 0}
+.stats div+div{padding-left:14px}
+.stats span{display:block;color:var(--mute);font-size:14px}
+.stats b{display:block;font-size:clamp(24px,6vw,40px);font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15}
+.week{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:3.2em minmax(0,1fr) 5.2em;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.row .d{color:var(--mute);text-transform:capitalize}
+.row.today .d{color:var(--ink);font-weight:700}
+.bar{height:18px;background:var(--card);border-radius:3px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:3px}
+.row.today .bar i{background:var(--acc)}
+.bar em{position:absolute;top:0;bottom:0;width:2px;background:var(--mute);opacity:.5}
+.row .h{text-align:right}
+.day{border-top:1px solid var(--line);padding:12px 0}
+.day h3{display:flex;justify-content:space-between;font-size:16px;margin:0 0 6px}.day h3>b::first-letter{text-transform:uppercase}
+.day h3 span{font-variant-numeric:tabular-nums}
+.seg{padding:6px 0;font-variant-numeric:tabular-nums}.seg .sr{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.geo{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 14px}.geo .in{color:light-dark(#1d7a3a,#5fd38a)}.geo .out{color:#e4002b;font-weight:500}.geo a{color:inherit}
+.place{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;display:grid;gap:12px}.place h3{margin:0;font-size:17px}#pInfo{font-variant-numeric:tabular-nums}
+#go:disabled{opacity:.6;cursor:wait}
+.seg .t{font-size:18px}
+.seg .m{color:var(--mute)}
+.open .t::after{content:" · en curso";color:var(--acc);font-size:14px}
+.empty{padding:28px 0;color:var(--mute);border-top:1px solid var(--line)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink);font:500 16px Geist,system-ui,-apple-system,sans-serif;cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.btn.warn{border-color:#c4002a;color:#c4002a}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input,select{font:16px Geist,system-ui,-apple-system,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.goalset{display:flex;align-items:center;gap:8px;color:var(--mute)}
+.goalset input{width:5em}
+#more{margin-top:8px}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translate(-50%,150%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;transition:transform .2s;max-width:calc(100vw - 32px)}
+#toast.show{transform:translate(-50%,0)}
+#toast button{min-height:40px;border:0;background:none;color:var(--acc);font:700 16px Geist,system-ui,-apple-system,sans-serif;cursor:pointer}
+.hint{color:var(--mute);font-size:14px}
+footer{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <header><h1>Fichaje</h1><span id="date"></span></header>
+  <div id="clock">--:--</div>
+  <div id="status"></div>
+  <div class="scale" id="scale" aria-hidden="true"></div>
+  <button id="go" type="button">Marcar entrada</button>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="stats">
+    <div><span>Hoy</span><b id="sHoy">0 h 00</b></div>
+    <div><span>Esta semana</span><b id="sSem">0 h 00</b></div>
+    <div><span>Este mes</span><b id="sMes">0 h 00</b></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>Semana</h2>
+  <div class="week" id="week"></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div style="margin-bottom:10px">
+    <h2 style="margin:0">Historial</h2>
+  </div>
+  <div id="hist"></div>
+  <button class="btn" id="more" type="button" hidden>Ver más días</button>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>Ajustes y exportar</h2>
+  <div class="tools">
+    <span class="goalset"><label for="goal" style="display:inline">Jornada</label><input id="goal" type="number" min="1" max="16" step="0.5" inputmode="decimal"> h por día</span>
+  </div>
+  <div class="place">
+    <h3>Puesto de trabajo</h3>
+    <div id="pInfo" class="hint" style="margin:0"></div>
+    <div class="tools">
+      <button class="btn solid" id="pHere" type="button">Usar mi ubicación actual</button>
+    </div>
+    <div class="tools">
+      <label style="flex:1 1 220px">O pegá las coordenadas (de Google Maps)<input id="pCoord" type="text" inputmode="decimal" placeholder="-34.6037, -58.3816" autocomplete="off"></label>
+      <button class="btn" id="pSave" type="button" style="align-self:end">Guardar</button>
+    </div>
+    <div class="tools">
+      <label>Radio permitido (metros)<input id="pRad" type="number" min="30" max="5000" step="10" inputmode="numeric" style="width:8em"></label>
+      <label>Si marco fuera del puesto<select id="pMode"><option value="block">No dejar marcar</option><option value="flag">Registrar igual, marcado como fuera</option></select></label>
+    </div>
+    <p class="hint" style="margin:0">Para fijar el puesto, pararte en el lugar de trabajo y tocar <b>Usar mi ubicación actual</b>. El celu pide permiso de ubicación la primera vez; después se toma sola al marcar.</p>
+  </div>
+  <div class="tools" style="margin-top:12px">
+    <label>Mes<select id="mes"></select></label>
+    <button class="btn solid" id="csv" type="button" style="align-self:end">Descargar CSV</button>
+    <button class="btn" id="copy" type="button" style="align-self:end">Copiar CSV</button>
+  </div>
+  <p class="hint" id="inst">Para instalarla: abrí esta página en el navegador del celu y elegí <b>Agregar a pantalla de inicio</b> (en Chrome, menú ⋮; en iPhone, Safari → Compartir).</p>
+  <footer>Los datos se guardan solo en este dispositivo. Exportá el CSV cada tanto como respaldo.</footer>
+</div></div>
+
+<div id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
+
+<script>
+{
+const K='fichaje-v1';
+let S={e:[],goal:8,place:null,rad:150,mode:'block'};
+try{const r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(_){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dur=ms=>{const m=Math.max(0,Math.floor(ms/60000));return Math.floor(m/60)+' h '+pad(m%60)};
+const dk=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
+const isOpen=()=>S.e.find(x=>!x.o);
+const worked=(a,b)=>{const now=Date.now();return S.e.reduce((s,x)=>s+Math.max(0,Math.min(x.o||now,b)-Math.max(x.i,a)),0)};
+const fDay=new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'long'});
+const fWd=new Intl.DateTimeFormat('es-AR',{weekday:'short'});
+const fMon=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let days=14,prev=null,tt,busy=false;
+const dist=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const fm=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const getLoc=()=>new Promise((ok,ko)=>{if(!navigator.geolocation)return ko(new Error('nogeo'));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),ko,{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
+const mapA=l=>'<a href="https://www.google.com/maps?q='+l.lat+','+l.lng+'" target="_blank" rel="noopener">mapa</a>';
+function geoTxt(lbl,l){
+  if(!l)return '<span>'+lbl+': sin ubicación</span>';
+  if(l.d==null)return '<span>'+lbl+': ubicación registrada · '+mapA(l)+'</span>';
+  return '<span class="'+(l.ok?'in':'out')+'">'+lbl+': '+(l.ok?'en el puesto':'fuera del puesto')+' ('+fm(l.d)+') · '+mapA(l)+'</span>';
+}
+function place(){
+  const P=S.place;
+  $('pInfo').innerHTML=P?'Configurado en <b>'+P.lat.toFixed(5)+', '+P.lng.toFixed(5)+'</b> · radio '+S.rad+' m · '+mapA(P):'Sin configurar: por ahora la ubicación se registra pero no se controla.';
+  $('pRad').value=S.rad;$('pMode').value=S.mode;
+}
+
+function toast(msg,undo){
+  $('tmsg').textContent=msg;$('undo').hidden=!undo;
+  $('toast').classList.add('show');clearTimeout(tt);
+  tt=setTimeout(()=>$('toast').classList.remove('show'),5000);
+}
+function snap(){prev=JSON.stringify(S.e)}
+function commit(msg){S.e.sort((a,b)=>a.i-b.i);save();render();toast(msg,true)}
+
+function tick(){
+  const n=new Date();
+  $('clock').innerHTML=pad(n.getHours())+':'+pad(n.getMinutes())+'<small>'+pad(n.getSeconds())+'</small>';
+  $('date').textContent=fDay.format(n);
+}
+
+function scale(){
+  const g=+S.goal||8,max=Math.max(Math.ceil(g)+2,10),t0=sod(Date.now());
+  const h=worked(t0,addDays(t0,1))/3600000,p=Math.min(h/max,1)*100;
+  let s='';
+  for(let i=0;i<=max;i++){const x=i/max*100;s+='<div class="tick'+(i%2?'':' big')+'" style="left:'+x+'%">'+(i%2?'':'<span>'+i+'</span>')+'</div>'}
+  s+='<div class="goal" style="left:'+(g/max*100)+'%"></div><div class="fill" style="width:'+p+'%"></div><div class="ptr" style="left:'+p+'%"></div>';
+  $('scale').innerHTML=s;
+}
+
+function render(){
+  const now=Date.now(),t0=sod(now),o=isOpen();
+  $('go').textContent=o?'Marcar salida':'Marcar entrada';
+  $('go').classList.toggle('on',!!o);
+  $('status').innerHTML=o?'Trabajando desde <b>'+hm(o.i)+'</b> · '+dur(now-o.i):(S.e.length?'Fuera. Última salida '+hm(S.e[S.e.length-1].o):'Todavía no marcaste nada. Tocá el botón al llegar.');
+  scale();
+  const wd=(new Date(now).getDay()+6)%7,w0=addDays(t0,-wd);
+  const m0=new Date(now);m0.setDate(1);m0.setHours(0,0,0,0);const m1=new Date(m0);m1.setMonth(m1.getMonth()+1);
+  $('sHoy').textContent=dur(worked(t0,addDays(t0,1)));
+  $('sSem').textContent=dur(worked(w0,addDays(w0,7)));
+  $('sMes').textContent=dur(worked(m0.getTime(),m1.getTime()));
+  const g=+S.goal||8,wk=[...Array(7)].map((_,i)=>{const a=addDays(w0,i);return{a,h:worked(a,addDays(a,1))}});
+  const mx=Math.max(g*1.25,...wk.map(x=>x.h/3600000));
+  $('week').innerHTML=wk.map(x=>'<div class="row'+(x.a===t0?' today':'')+'"><span class="d">'+fWd.format(x.a).replace('.','')+'</span><div class="bar"><i style="width:'+(x.h/3600000/mx*100)+'%"></i><em style="left:'+(g/mx*100)+'%"></em></div><span class="h">'+(x.h?dur(x.h):'—')+'</span></div>').join('');
+  const by={};S.e.forEach(x=>(by[dk(x.i)]=by[dk(x.i)]||[]).push(x));
+  const keys=Object.keys(by).sort().reverse();
+  $('hist').innerHTML=keys.length?keys.slice(0,days).map(k=>{
+    const L=by[k],tot=L.reduce((s,x)=>s+((x.o||now)-x.i),0);
+    return '<div class="day"><h3><b>'+esc(fDay.format(L[0].i))+'</b><span>'+dur(tot)+'</span></h3>'+L.map(x=>'<div class="seg'+(x.o?'':' open')+'"><div class="sr"><span class="t">'+hm(x.i)+' → '+(x.o?hm(x.o)+(dk(x.o)!==k?' (+1)':''):'…')+'</span><span class="m">'+dur((x.o||now)-x.i)+'</span></div><div class="geo">'+geoTxt('Entrada',x.li)+(x.o?geoTxt('Salida',x.lo):'')+'</div></div>').join('')+'</div>';
+  }).join(''):'<div class="empty">Acá van a aparecer tus días trabajados, con cada entrada y salida. Los registros no se pueden agregar ni modificar a mano.</div>';
+  $('more').hidden=keys.length<=days;
+  const ms=[...new Set(S.e.map(x=>dk(x.i).slice(0,7)))].sort().reverse();
+  const cur=dk(now).slice(0,7);if(!ms.includes(cur))ms.unshift(cur);
+  const sel=$('mes').value;
+  $('mes').innerHTML=ms.map(m=>'<option value="'+m+'">'+esc(fMon.format(new Date(+m.slice(0,4),+m.slice(5)-1,1)))+'</option>').join('');
+  if(ms.includes(sel))$('mes').value=sel;
+}
+
+$('go').addEventListener('click',async()=>{
+  if(busy)return;busy=true;const btn=$('go'),lbl=btn.textContent;btn.disabled=true;btn.textContent='Verificando ubicación…';
+  let l=null,err='';
+  try{const c=await getLoc();l={lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy)}}
+  catch(e){err=e&&e.code===1?'Sin permiso de ubicación: habilitalo para esta app en los ajustes del navegador.':'No pude obtener la ubicación: activá el GPS y probá de nuevo.'}
+  const P=S.place;
+  if(l&&P){l.d=Math.round(dist(P.lat,P.lng,l.lat,l.lng));l.ok=l.d-Math.min(l.acc,100)<=S.rad}
+  btn.disabled=false;btn.textContent=lbl;busy=false;
+  if(P&&S.mode==='block'){
+    if(!l){toast(err,false);return}
+    if(!l.ok){toast('Estás a '+fm(l.d)+' del puesto: no se puede marcar desde acá.',false);return}
+  }
+  snap();const o=isOpen(),t=Date.now();
+  const where=l?(l.d==null?'':(l.ok?' · en el puesto':' · FUERA del puesto ('+fm(l.d)+')')):' · sin ubicación';
+  if(o){o.o=t;if(l)o.lo=l;commit('Salida '+hm(t)+where)}
+  else{const n={id:t.toString(36),i:t};if(l)n.li=l;S.e.push(n);commit('Entrada '+hm(t)+where)}
+  try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
+});
+$('pHere').addEventListener('click',async()=>{
+  const b=$('pHere');b.disabled=true;b.textContent='Ubicando…';
+  try{const c=await getLoc();S.place={lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6)};save();place();render();toast('Puesto guardado (precisión '+Math.round(c.accuracy)+' m)',false)}
+  catch(e){toast(e&&e.code===1?'Sin permiso de ubicación.':'No pude obtener la ubicación.',false)}
+  b.disabled=false;b.textContent='Usar mi ubicación actual';
+});
+$('pSave').addEventListener('click',()=>{
+  const m=$('pCoord').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);
+  if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){toast('Coordenadas no válidas. Ejemplo: -34.6037, -58.3816',false);return}
+  S.place={lat:+m[1],lng:+m[2]};$('pCoord').value='';save();place();render();toast('Puesto guardado',false);
+});
+$('pRad').addEventListener('change',()=>{const v=parseInt($('pRad').value);if(v>=30&&v<=5000){S.rad=v;save();place()}});
+$('pMode').addEventListener('change',()=>{S.mode=$('pMode').value;save()});
+$('undo').addEventListener('click',()=>{if(prev!==null){S.e=JSON.parse(prev);prev=null;save();render()}$('toast').classList.remove('show')});
+
+$('more').addEventListener('click',()=>{days+=14;render()});
+$('goal').value=S.goal;
+$('goal').addEventListener('change',()=>{const v=parseFloat($('goal').value);if(v>0&&v<=24){S.goal=v;save();render()}});
+
+function csv(){
+  const m=$('mes').value,rows=S.e.filter(x=>dk(x.i).startsWith(m));
+  const L=['Fecha;Entrada;Salida;Horas;Horas (h:mm);Lugar entrada;Dist. entrada (m);Lugar salida;Dist. salida (m);Coords entrada;Coords salida'];
+  const lg=l=>!l?'sin ubicación;':l.d==null?'registrada;':(l.ok?'en el puesto;':'fuera;')+l.d;const co=l=>l?l.lat+', '+l.lng:'';let tot=0;
+  rows.forEach(x=>{const ms=(x.o||Date.now())-x.i;tot+=ms;const [y,mo,d]=dk(x.i).split('-');L.push(d+'/'+mo+'/'+y+';'+hm(x.i)+';'+(x.o?hm(x.o):'')+';'+(ms/3600000).toFixed(2).replace('.',',')+';'+dur(ms).replace(' h ',':')+';'+lg(x.li)+';'+(x.o?lg(x.lo):';')+';'+co(x.li)+';'+co(x.lo))});
+  L.push('Total;;;'+(tot/3600000).toFixed(2).replace('.',',')+';'+dur(tot).replace(' h ',':'));
+  return L.join('\r\n');
+}
+$('csv').addEventListener('click',()=>{
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='fichaje-'+$('mes').value+'.csv';document.body.appendChild(a);a.click();a.remove();toast('CSV descargado',false)}
+  catch(_){toast('No se pudo descargar: usá Copiar CSV',false)}
+});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());toast('CSV copiado, pegalo en Excel o Sheets',false)}catch(_){toast('No se pudo copiar',false)}});
+
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('inst').hidden=true;
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
+
+tick();place();render();
+setInterval(tick,1000);setInterval(render,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();render()}});
+}
+</script>
+</body>
+</html>

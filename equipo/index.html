@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fichaje equipo</title>
+<meta name="claude:search" content="App para marcar entrada y salida del trabajo con usuarios: cada empleado entra con su mail y marca desde el celular, con control de ubicación contra su puesto. El administrador ve quién está trabajando, gestiona empleados y puestos, y saca reportes mensuales de horas en CSV. Reloj de fichar, control horario de personal.">
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fichaje">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111,#f1f1f2);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#c9cbcf,#2c2e33);--card:light-dark(#f6f6f7,#1c1d20);--acc:#ff4f00;--ok:light-dark(#1d7a3a,#5fd38a);--bad:#e4002b;--f:Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.band{padding:clamp(18px,4vw,40px) max(5vw,16px,env(safe-area-inset-right,0px)) clamp(18px,4vw,40px) max(5vw,16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:900px;margin:0 auto}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:max(14px,env(safe-area-inset-top,0px))}
+h1{font-size:20px;font-weight:700;margin:0}
+h2{font-size:22px;font-weight:700;margin:0 0 14px;line-height:1.1}
+h3{font-size:17px;margin:0}
+.who{color:var(--mute);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding-bottom:2px}
+nav button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font:500 16px var(--f);cursor:pointer}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg)}
+#clock{font-size:clamp(72px,22vw,140px);font-weight:500;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:10px 0 6px}
+#clock small{font-size:.32em;color:var(--mute);letter-spacing:0;margin-left:.15em}
+#date::first-letter{text-transform:uppercase}
+#status{font-size:18px;min-height:27px}
+#status b{color:var(--acc)}
+#go{display:block;width:100%;min-height:88px;margin-top:20px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font:700 24px/1 var(--f);cursor:pointer;transition:transform .1s}
+#go.on{background:var(--acc);color:#fff}
+#go:active{transform:scale(.98)}
+#go:disabled{opacity:.6;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.stats div{background:var(--bg);padding:14px 10px 14px 0}
+.stats div+div{padding-left:12px}
+.stats span{display:block;color:var(--mute);font-size:14px}
+.stats b{display:block;font-size:clamp(22px,6vw,38px);font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15}
+.day{border-top:1px solid var(--line);padding:12px 0}
+.day h3{display:flex;justify-content:space-between;margin:0 0 6px}
+.day h3 b::first-letter{text-transform:uppercase}
+.seg{padding:5px 0;font-variant-numeric:tabular-nums}
+.sr{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sr .t{font-size:18px}.sr .m{color:var(--mute)}
+.open .t::after{content:" · en curso";color:var(--acc);font-size:14px}
+.miss .t::after{content:" · sin salida";color:var(--bad);font-size:14px}
+.geo{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 14px}
+.in{color:var(--ok)}.out{color:var(--bad);font-weight:500}
+.geo a,.hint a{color:inherit}
+.empty{padding:24px 0;color:var(--mute);border-top:1px solid var(--line)}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink);font:500 16px var(--f);cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input,select{font:16px var(--f);min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.hint{color:var(--mute);font-size:14px;margin:0}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:14px;background:var(--card)}
+.pill.work{background:var(--acc);color:#fff}.pill.off{background:var(--card);color:var(--mute)}.pill.bad{background:var(--bad);color:#fff}
+.big{font-size:clamp(34px,9vw,56px);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.kpis>div{border-top:3px solid var(--ink);padding-top:8px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}.kpis>div:first-child{border-color:var(--acc)}
+.kpis span{color:var(--mute);font-size:14px}
+.list{display:grid}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.li .n{font-weight:500}.li .s{color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:14px;border-top:0}
+td.num,th.num{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
+#login{max-width:420px;margin:0 auto;padding-top:8vh}
+#login form{display:grid;gap:14px;margin-top:20px}
+#lErr{color:var(--bad);min-height:24px;margin:0}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;transition:transform .2s;max-width:calc(100vw - 32px);z-index:5}
+#toast.show{transform:translate(-50%,0)}
+#toast.err{background:var(--bad);color:#fff}
+.loading{color:var(--mute);padding:20px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="band" id="login" hidden>
+  <h1 style="font-size:36px">Fichaje</h1>
+  <p class="hint" style="font-size:16px">Entrá con el mail y la contraseña que te dio tu empleador.</p>
+  <form id="lForm">
+    <label>Mail<input id="lMail" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <p id="lErr" role="alert"></p>
+    <button class="btn solid" type="submit" style="min-height:52px;font-size:18px">Entrar</button>
+  </form>
+</div>
+
+<div id="boot" class="band"><div class="wrap loading">Cargando…</div></div>
+
+<div id="app" hidden>
+  <div class="band" style="padding-bottom:0"><div class="wrap">
+    <header>
+      <h1>Fichaje</h1>
+      <span class="who"><span id="whoName"></span><button class="btn sm" id="logout" type="button">Salir</button></span>
+    </header>
+    <nav id="nav" hidden>
+      <button type="button" data-v="marcar" aria-current="true">Marcar</button>
+      <button type="button" data-v="hoy">Hoy</button>
+      <button type="button" data-v="emps">Empleados</button>
+      <button type="button" data-v="puestos">Puestos</button>
+      <button type="button" data-v="rep">Reportes</button>
+    </nav>
+  </div></div>
+
+  <!-- MARCAR -->
+  <section id="v-marcar">
+    <div class="band"><div class="wrap">
+      <div id="date" class="hint" style="font-size:16px"></div>
+      <div id="clock">--:--</div>
+      <div id="status"></div>
+      <div id="myPlace" class="hint" style="margin-top:4px"></div>
+      <button id="go" type="button" disabled>Marcar entrada</button>
+    </div></div>
+    <div class="band" style="padding-top:0"><div class="wrap">
+      <div class="stats">
+        <div><span>Hoy</span><b id="sHoy">–</b></div>
+        <div><span>Esta semana</span><b id="sSem">–</b></div>
+        <div><span>Este mes</span><b id="sMes">–</b></div>
+      </div>
+    </div></div>
+    <div class="band" style="padding-top:0"><div class="wrap">
+      <h2>Mis últimos 30 días</h2>
+      <div id="myHist" class="loading">Cargando…</div>
+    </div></div>
+  </section>
+
+  <!-- HOY (admin) -->
+  <section id="v-hoy" hidden><div class="band"><div class="wrap">
+    <div class="tools" style="justify-content:space-between;align-items:center;margin-bottom:14px">
+      <h2 style="margin:0">Hoy</h2>
+      <button class="btn sm" id="hoyRef" type="button">Actualizar</button>
+    </div>
+    <div class="kpis">
+      <div><span>Trabajando</span><div class="big" id="kWork">–</div></div>
+      <div><span>Sin marcar hoy</span><div class="big" id="kNone">–</div></div>
+      <div><span>Marcas fuera del puesto</span><div class="big" id="kOut">–</div></div>
+    </div>
+    <div id="hoyList" class="list"></div>
+  </div></div></section>
+
+  <!-- EMPLEADOS (admin) -->
+  <section id="v-emps" hidden><div class="band"><div class="wrap">
+    <h2>Empleados</h2>
+    <details class="card" style="display:block">
+      <summary style="cursor:pointer;font-weight:500">Cómo sumar un empleado</summary>
+      <ol class="hint" style="padding-left:20px;margin:10px 0 0">
+        <li>En supabase.com, abrí tu proyecto y andá a <b>Authentication → Users → Add user → Create new user</b>.</li>
+        <li>Poné el mail del empleado y una contraseña, dejá tildado <b>Auto Confirm User</b> y tocá <b>Create user</b>.</li>
+        <li>Volvé acá, tocá <b>Actualizar</b>: aparece en la lista. Poné su nombre, asignale el puesto y guardá.</li>
+        <li>Pasale el link de la app, su mail y su contraseña.</li>
+      </ol>
+    </details>
+    <div class="tools" style="margin:10px 0 14px"><button class="btn sm" id="empRef" type="button">Actualizar</button></div>
+    <div id="empList"></div>
+  </div></div></section>
+
+  <!-- PUESTOS (admin) -->
+  <section id="v-puestos" hidden><div class="band"><div class="wrap">
+    <h2>Puestos de trabajo</h2>
+    <form class="card" id="pForm">
+      <h3 id="pFormT">Nuevo puesto</h3>
+      <div class="grid">
+        <label>Nombre<input id="pNom" required placeholder="Oficina central"></label>
+        <label>Coordenadas<input id="pCoord" required inputmode="decimal" placeholder="-34.6037, -58.3816" autocomplete="off"></label>
+        <label>Radio (metros)<input id="pRad" type="number" min="30" max="5000" step="10" value="150" required></label>
+      </div>
+      <div class="tools">
+        <button class="btn" id="pHere" type="button">Usar mi ubicación actual</button>
+        <button class="btn solid" type="submit" id="pSubmit">Guardar puesto</button>
+        <button class="btn" type="button" id="pCancel" hidden>Cancelar</button>
+      </div>
+      <p class="hint">Las coordenadas las sacás de Google Maps: mantené apretado el lugar y copiá los números. O pará en el lugar y tocá <b>Usar mi ubicación actual</b>.</p>
+    </form>
+    <div id="pList" class="list"></div>
+  </div></div></section>
+
+  <!-- REPORTES (admin) -->
+  <section id="v-rep" hidden><div class="band"><div class="wrap">
+    <h2>Reportes</h2>
+    <div class="tools" style="margin-bottom:16px">
+      <label>Mes<select id="rMes"></select></label>
+      <button class="btn solid" id="rCsv" type="button">Descargar CSV</button>
+      <button class="btn" id="rCopy" type="button">Copiar CSV</button>
+    </div>
+    <div id="rBody" class="loading">Elegí un mes.</div>
+    <div id="rDet"></div>
+  </div></div></section>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="supabase.js"></script>
+<script>
+{
+const SB_URL='https://bpapxixyzpwrcjyeifrn.supabase.co';
+const SB_KEY='sb_publishable_8Ac-MV5au8qXxhv_yt2Vxg_v9Ab_NWe';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const T=s=>new Date(s).getTime();
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dur=ms=>{const m=Math.max(0,Math.floor(ms/60000));return Math.floor(m/60)+' h '+pad(m%60)};
+const dk=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
+const som=t=>{const d=new Date(t);d.setDate(1);d.setHours(0,0,0,0);return d.getTime()};
+const addMonths=(t,n)=>{const d=new Date(t);d.setMonth(d.getMonth()+n);return d.getTime()};
+const sow=t=>addDays(sod(t),-((new Date(t).getDay()+6)%7));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const fDay=new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'long'});
+const fMon=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'});
+const mapA=(lat,lng)=>'<a href="https://www.google.com/maps?q='+(+lat)+','+(+lng)+'" target="_blank" rel="noopener">mapa</a>';
+const getLoc=()=>new Promise((ok,ko)=>{if(!navigator.geolocation)return ko(new Error('nogeo'));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),ko,{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
+const nice=m=>String(m||'Error').replace('Estas a','Estás a').replace('Sin ubicacion: activa el GPS y el permiso','Sin ubicación: activá el GPS y el permiso de ubicación').replace('Invalid login credentials','Mail o contraseña incorrectos').replace('Failed to fetch','Sin conexión. Revisá internet y probá de nuevo.');
+
+let me=null,myMarks=[],puestos=[],tt,view='marcar';
+
+function toast(msg,err){const t=$('toast');t.textContent=msg;t.classList.toggle('err',!!err);t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),err?7000:4000)}
+
+// Trae todas las filas (paginando de a 1000)
+async function all(q){let out=[],i=0;for(;;){const {data,error}=await q().range(i,i+999);if(error)throw error;out=out.concat(data);if(data.length<1000)return out;i+=1000}}
+
+// Arma tramos entrada→salida a partir de marcaciones ordenadas
+function segs(ms){
+  const out=[];let cur=null;
+  for(const m of ms){
+    if(m.tipo==='entrada'){if(cur)out.push(cur);cur={i:m,o:null}}
+    else if(cur){cur.o=m;out.push(cur);cur=null}
+  }
+  if(cur){cur.open=true;out.push(cur)}
+  out.forEach((s,k)=>{if(!s.o&&!s.open)s.miss=true});
+  return out;
+}
+const segEnd=s=>s.o?T(s.o.hora):(s.open?Date.now():T(s.i.hora));
+const worked=(S,a,b)=>S.reduce((t,s)=>t+Math.max(0,Math.min(segEnd(s),b)-Math.max(T(s.i.hora),a)),0);
+
+function geoTxt(lbl,m){
+  if(!m)return '';
+  if(m.lat==null)return '<span>'+lbl+': sin ubicación</span>';
+  if(m.distancia_m==null)return '<span>'+lbl+': ubicación registrada · '+mapA(m.lat,m.lng)+'</span>';
+  return '<span class="'+(m.en_puesto?'in':'out')+'">'+lbl+': '+(m.en_puesto?'en el puesto':'fuera del puesto')+' ('+fm(m.distancia_m)+') · '+mapA(m.lat,m.lng)+'</span>';
+}
+function histHTML(S,days){
+  const by={};S.forEach(s=>(by[dk(T(s.i.hora))]=by[dk(T(s.i.hora))]||[]).push(s));
+  const keys=Object.keys(by).sort().reverse().slice(0,days||999);
+  if(!keys.length)return '<div class="empty">Todavía no hay marcaciones.</div>';
+  return keys.map(k=>{const L=by[k],tot=L.reduce((t,s)=>t+segEnd(s)-T(s.i.hora),0);
+    return '<div class="day"><h3><b>'+esc(fDay.format(T(L[0].i.hora)))+'</b><span>'+dur(tot)+'</span></h3>'+L.map(s=>'<div class="seg'+(s.open?' open':'')+(s.miss?' miss':'')+'"><div class="sr"><span class="t">'+hm(T(s.i.hora))+' → '+(s.o?hm(T(s.o.hora))+(dk(T(s.o.hora))!==k?' (+1)':''):'…')+'</span><span class="m">'+dur(segEnd(s)-T(s.i.hora))+'</span></div><div class="geo">'+geoTxt('Entrada',s.i)+geoTxt('Salida',s.o)+'</div></div>').join('')+'</div>'}).join('');
+}
+
+/* ---------- Sesión ---------- */
+async function start(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){show('login');return}
+  const {data,error}=await sb.from('empleados').select('*').eq('id',session.user.id).maybeSingle();
+  if(error){show('login');$('lErr').textContent=nice(error.message);return}
+  if(!data||!data.activo){await sb.auth.signOut();show('login');$('lErr').textContent='Tu usuario no está habilitado. Hablá con el administrador.';return}
+  me=data;
+  $('whoName').textContent=(me.nombre||me.email)+(me.rol==='admin'?' · admin':'');
+  $('nav').hidden=me.rol!=='admin';
+  show('app');go('marcar');
+  if(me.rol==='admin')loadPuestos();
+}
+function show(w){$('boot').hidden=true;$('login').hidden=w!=='login';$('app').hidden=w!=='app'}
+$('lForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('lErr').textContent='';
+  const b=e.submitter||$('lForm').querySelector('button');b.disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:$('lMail').value.trim(),password:$('lPass').value});
+  b.disabled=false;
+  if(error){$('lErr').textContent=nice(error.message);return}
+  $('lPass').value='';start();
+});
+$('logout').addEventListener('click',async()=>{await sb.auth.signOut();me=null;show('login')});
+
+/* ---------- Navegación ---------- */
+function go(v){
+  view=v;
+  for(const b of $('nav').querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.v===v);
+  for(const s of ['marcar','hoy','emps','puestos','rep'])$('v-'+s).hidden=s!==v;
+  ({marcar:loadMine,hoy:loadHoy,emps:loadEmps,puestos:loadPuestos,rep:initRep})[v]();
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+
+/* ---------- Marcar ---------- */
+function tick(){const n=new Date();$('clock').innerHTML=pad(n.getHours())+':'+pad(n.getMinutes())+'<small>'+pad(n.getSeconds())+'</small>';$('date').textContent=fDay.format(n)}
+async function loadMine(){
+  if(!me)return;
+  const now=Date.now(),from=Math.min(addDays(sod(now),-31),sow(now),som(now))-86400000;
+  try{
+    myMarks=await all(()=>sb.from('marcaciones').select('*').eq('empleado_id',me.id).gte('hora',new Date(from).toISOString()).order('hora',{ascending:true}));
+    if(me.puesto_id){const {data}=await sb.from('puestos').select('nombre,radio_m').eq('id',me.puesto_id).maybeSingle();$('myPlace').textContent=data?'Tu puesto: '+data.nombre+' (radio '+data.radio_m+' m)':''}
+    else $('myPlace').textContent='Sin puesto asignado: la ubicación se registra pero no se controla.';
+  }catch(e){toast(nice(e.message),true)}
+  renderMine();
+}
+function renderMine(){
+  const now=Date.now(),t0=sod(now),S=segs(myMarks),last=myMarks[myMarks.length-1],on=last&&last.tipo==='entrada';
+  const go_=$('go');go_.disabled=false;go_.textContent=on?'Marcar salida':'Marcar entrada';go_.classList.toggle('on',!!on);
+  $('status').innerHTML=on?'Trabajando desde <b>'+hm(T(last.hora))+'</b> · '+dur(now-T(last.hora)):(last?'Fuera. Última salida '+(dk(T(last.hora))===dk(now)?'':esc(fDay.format(T(last.hora)))+' ')+hm(T(last.hora)):'Todavía no marcaste. Tocá el botón al llegar.');
+  $('sHoy').textContent=dur(worked(S,t0,addDays(t0,1)));
+  $('sSem').textContent=dur(worked(S,sow(now),addDays(sow(now),7)));
+  $('sMes').textContent=dur(worked(S,som(now),addMonths(som(now),1)));
+  $('myHist').className='';$('myHist').innerHTML=histHTML(S.filter(s=>T(s.i.hora)>=addDays(t0,-30)));
+}
+$('go').addEventListener('click',async()=>{
+  const b=$('go'),lbl=b.textContent;b.disabled=true;b.textContent='Verificando ubicación…';
+  let c=null;try{c=await getLoc()}catch(_){}
+  b.textContent='Registrando…';
+  const {data,error}=await sb.rpc('marcar',{p_lat:c?+c.latitude.toFixed(6):null,p_lng:c?+c.longitude.toFixed(6):null,p_precision:c?Math.round(c.accuracy):null});
+  b.disabled=false;b.textContent=lbl;
+  if(error){toast(nice(error.message),true);return}
+  const m=Array.isArray(data)?data[0]:data;
+  const where=m.lat==null?' · sin ubicación':m.distancia_m==null?'':m.en_puesto?' · en el puesto':' · FUERA del puesto ('+fm(m.distancia_m)+')';
+  toast((m.tipo==='entrada'?'Entrada ':'Salida ')+hm(T(m.hora))+where,m.en_puesto===false);
+  try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
+  myMarks.push(m);renderMine();
+});
+
+/* ---------- Hoy (admin) ---------- */
+async function loadHoy(){
+  $('hoyList').innerHTML='<div class="loading">Cargando…</div>';
+  try{
+    const now=Date.now(),t0=sod(now);
+    const [E,M]=await Promise.all([all(()=>sb.from('empleados').select('*').eq('activo',true).order('nombre')),all(()=>sb.from('marcaciones').select('*').gte('hora',new Date(addDays(t0,-1)).toISOString()).order('hora',{ascending:true}))]);
+    let w=0,n=0,o=0;
+    const rows=E.map(e=>{
+      const ms=M.filter(m=>m.empleado_id===e.id),last=ms[ms.length-1],today=ms.filter(m=>T(m.hora)>=t0);
+      const S=segs(ms),h=worked(S,t0,now),outs=today.filter(m=>m.en_puesto===false).length;o+=outs;
+      let st;
+      if(last&&last.tipo==='entrada'){w++;st='<span class="pill work">Trabajando desde '+hm(T(last.hora))+'</span>'}
+      else if(today.length)st='<span class="pill off">Salió '+hm(T(last.hora))+'</span>';
+      else{n++;st='<span class="pill off">Sin marcar</span>'}
+      const p=puestos.find(x=>x.id===e.puesto_id);
+      return '<div class="li"><div><div class="n">'+esc(e.nombre||e.email)+'</div><div class="s">'+(p?esc(p.nombre):'Sin puesto')+' · hoy '+dur(h)+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+st+(outs?'<span class="pill bad">'+outs+' fuera del puesto</span>':'')+'</div></div>';
+    });
+    $('kWork').textContent=w;$('kNone').textContent=n;$('kOut').textContent=o;
+    $('hoyList').innerHTML=rows.join('')||'<div class="empty">No hay empleados activos.</div>';
+  }catch(e){$('hoyList').innerHTML='';toast(nice(e.message),true)}
+}
+$('hoyRef').addEventListener('click',loadHoy);
+
+/* ---------- Empleados (admin) ---------- */
+async function loadEmps(){
+  $('empList').innerHTML='<div class="loading">Cargando…</div>';
+  try{
+    await loadPuestos(true);
+    const E=await all(()=>sb.from('empleados').select('*').order('activo',{ascending:false}).order('nombre'));
+    $('empList').innerHTML=E.map(e=>{const k=e.id,self=k===me.id;
+      return '<form class="card" data-id="'+esc(k)+'"><div class="tools" style="justify-content:space-between;align-items:center"><h3>'+esc(e.nombre||'(sin nombre)')+'</h3><span class="hint">'+esc(e.email)+'</span></div><div class="grid">'+
+      '<label>Nombre<input name="nombre" value="'+esc(e.nombre)+'"></label>'+
+      '<label>Puesto<select name="puesto_id"><option value="">Sin puesto (no controla ubicación)</option>'+puestos.map(p=>'<option value="'+p.id+'"'+(p.id===e.puesto_id?' selected':'')+'>'+esc(p.nombre)+'</option>').join('')+'</select></label>'+
+      '<label>Si marca fuera del puesto<select name="modo_fuera"><option value="bloquear"'+(e.modo_fuera==='bloquear'?' selected':'')+'>No dejar marcar</option><option value="registrar"'+(e.modo_fuera==='registrar'?' selected':'')+'>Registrar como fuera</option></select></label>'+
+      '<label>Jornada (h por día)<input name="jornada_h" type="number" min="1" max="16" step="0.5" value="'+esc(e.jornada_h)+'"></label>'+
+      '<label>Rol<select name="rol"'+(self?' disabled':'')+'><option value="empleado"'+(e.rol==='empleado'?' selected':'')+'>Empleado</option><option value="admin"'+(e.rol==='admin'?' selected':'')+'>Administrador</option></select></label>'+
+      '<label>Estado<select name="activo"'+(self?' disabled':'')+'><option value="1"'+(e.activo?' selected':'')+'>Activo</option><option value="0"'+(!e.activo?' selected':'')+'>Dado de baja</option></select></label>'+
+      '</div><div class="tools"><button class="btn solid" type="submit">Guardar</button></div></form>'}).join('')||'<div class="empty">No hay usuarios todavía.</div>';
+  }catch(e){$('empList').innerHTML='';toast(nice(e.message),true)}
+}
+$('empList').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,id=f.dataset.id,v=n=>f.elements[n].value;
+  const row={nombre:v('nombre').trim(),puesto_id:v('puesto_id')?+v('puesto_id'):null,modo_fuera:v('modo_fuera'),jornada_h:+v('jornada_h')||8};
+  if(id!==me.id){row.rol=v('rol');row.activo=v('activo')==='1'}
+  const {error}=await sb.from('empleados').update(row).eq('id',id);
+  if(error){toast(nice(error.message),true);return}
+  f.querySelector('h3').textContent=row.nombre||'(sin nombre)';toast('Empleado guardado');
+});
+$('empRef').addEventListener('click',loadEmps);
+
+/* ---------- Puestos (admin) ---------- */
+let editP=null;
+async function loadPuestos(quiet){
+  try{
+    const {data,error}=await sb.from('puestos').select('*').order('nombre');if(error)throw error;puestos=data;
+  }catch(e){if(!quiet)toast(nice(e.message),true);return}
+  if(quiet===true)return;
+  $('pList').innerHTML=puestos.map(p=>'<div class="li"><div><div class="n">'+esc(p.nombre)+'</div><div class="s">'+(+p.lat).toFixed(5)+', '+(+p.lng).toFixed(5)+' · radio '+esc(p.radio_m)+' m · '+mapA(p.lat,p.lng)+'</div></div><div class="tools"><button class="btn sm" type="button" data-ed="'+p.id+'">Editar</button><button class="btn sm warn" type="button" data-del="'+p.id+'">Borrar</button></div></div>').join('')||'<div class="empty">Todavía no hay puestos. Cargá el primero arriba.</div>';
+}
+function resetP(){editP=null;$('pForm').reset();$('pRad').value=150;$('pFormT').textContent='Nuevo puesto';$('pCancel').hidden=true}
+$('pHere').addEventListener('click',async()=>{
+  const b=$('pHere');b.disabled=true;b.textContent='Ubicando…';
+  try{const c=await getLoc();$('pCoord').value=c.latitude.toFixed(6)+', '+c.longitude.toFixed(6);toast('Ubicación tomada (precisión '+Math.round(c.accuracy)+' m)')}
+  catch(e){toast(e&&e.code===1?'Sin permiso de ubicación.':'No pude obtener la ubicación.',true)}
+  b.disabled=false;b.textContent='Usar mi ubicación actual';
+});
+$('pForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const m=$('pCoord').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);
+  if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){toast('Coordenadas no válidas. Ejemplo: -34.6037, -58.3816',true);return}
+  const row={nombre:$('pNom').value.trim(),lat:+m[1],lng:+m[2],radio_m:Math.min(5000,Math.max(30,parseInt($('pRad').value)||150))};
+  const {error}=editP?await sb.from('puestos').update(row).eq('id',editP):await sb.from('puestos').insert(row);
+  if(error){toast(nice(error.message),true);return}
+  toast(editP?'Puesto actualizado':'Puesto creado');resetP();loadPuestos();
+});
+$('pCancel').addEventListener('click',resetP);
+$('pList').addEventListener('click',async e=>{
+  const ed=e.target.closest('[data-ed]'),del=e.target.closest('[data-del]');
+  if(ed){const p=puestos.find(x=>x.id===+ed.dataset.ed);editP=p.id;$('pNom').value=p.nombre;$('pCoord').value=p.lat+', '+p.lng;$('pRad').value=p.radio_m;$('pFormT').textContent='Editar puesto';$('pCancel').hidden=false;$('pForm').scrollIntoView({behavior:'smooth'})}
+  if(del){
+    if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='¿Seguro? Tocá de nuevo';setTimeout(()=>{del.dataset.sure='';del.textContent='Borrar'},4000);return}
+    const {error}=await sb.from('puestos').delete().eq('id',+del.dataset.del);
+    if(error){toast(nice(error.message),true);return}
+    toast('Puesto borrado. Los empleados que lo tenían quedaron sin puesto.');loadPuestos();
+  }
+});
+
+/* ---------- Reportes (admin) ---------- */
+let rep=null;
+function initRep(){
+  if(!$('rMes').options.length){const n=Date.now();$('rMes').innerHTML=[...Array(12)].map((_,i)=>{const t=addMonths(som(n),-i);return '<option value="'+t+'">'+esc(fMon.format(t))+'</option>'}).join('')}
+  loadRep();
+}
+async function loadRep(){
+  const a=+$('rMes').value,b=addMonths(a,1);
+  $('rBody').className='loading';$('rBody').textContent='Cargando…';$('rDet').innerHTML='';
+  try{
+    const [E,M]=await Promise.all([all(()=>sb.from('empleados').select('*').order('nombre')),all(()=>sb.from('marcaciones').select('*').gte('hora',new Date(a-86400000).toISOString()).lt('hora',new Date(b).toISOString()).order('hora',{ascending:true}))]);
+    rep={a,b,E:E.map(e=>{const S=segs(M.filter(m=>m.empleado_id===e.id)).filter(s=>T(s.i.hora)>=a||segEnd(s)>a);
+      const inM=S.filter(s=>T(s.i.hora)>=a);
+      return{e,S,h:worked(S,a,b),days:new Set(inM.map(s=>dk(T(s.i.hora)))).size,out:inM.reduce((t,s)=>t+(s.i.en_puesto===false)+(s.o&&s.o.en_puesto===false),0),miss:inM.filter(s=>s.miss).length}}).filter(r=>r.S.length||r.e.activo)};
+    $('rBody').className='';
+    $('rBody').innerHTML=rep.E.length?'<div class="scroll"><table><thead><tr><th>Empleado</th><th class="num">Días</th><th class="num">Horas</th><th class="num">Fuera</th><th class="num">Sin salida</th></tr></thead><tbody>'+rep.E.map((r,i)=>'<tr class="click" data-i="'+i+'" tabindex="0"><td>'+esc(r.e.nombre||r.e.email)+'</td><td class="num">'+r.days+'</td><td class="num">'+dur(r.h)+'</td><td class="num"'+(r.out?' style="color:var(--bad);font-weight:500"':'')+'>'+r.out+'</td><td class="num"'+(r.miss?' style="color:var(--bad);font-weight:500"':'')+'>'+r.miss+'</td></tr>').join('')+'</tbody></table></div><p class="hint" style="margin-top:8px">Tocá un empleado para ver el detalle por día.</p>':'<div class="empty">No hay datos en este mes.</div>';
+  }catch(e){$('rBody').className='';$('rBody').textContent='';toast(nice(e.message),true)}
+}
+$('rMes').addEventListener('change',loadRep);
+$('rBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=rep.E[+tr.dataset.i];
+  $('rDet').innerHTML='<h2 style="margin-top:24px">'+esc(r.e.nombre||r.e.email)+'</h2>'+histHTML(r.S.filter(s=>T(s.i.hora)>=rep.a));$('rDet').scrollIntoView({behavior:'smooth'})});
+$('rBody').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-i]');if(tr)tr.click()}});
+function csv(){
+  if(!rep)return '';
+  const lg=m=>!m?';':m.lat==null?'sin ubicación;':m.distancia_m==null?'registrada;':(m.en_puesto?'en el puesto;':'fuera;')+m.distancia_m;
+  const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+  const L=['Empleado;Mail;Fecha;Entrada;Salida;Horas;Horas (h:mm);Lugar entrada;Dist. entrada (m);Lugar salida;Dist. salida (m)'];
+  rep.E.forEach(r=>{r.S.filter(s=>T(s.i.hora)>=rep.a).forEach(s=>{const ms=segEnd(s)-T(s.i.hora),[y,mo,d]=dk(T(s.i.hora)).split('-');
+    L.push([q(r.e.nombre),q(r.e.email),d+'/'+mo+'/'+y,hm(T(s.i.hora)),s.o?hm(T(s.o.hora)):(s.open?'en curso':'SIN SALIDA'),(ms/3600000).toFixed(2).replace('.',','),dur(ms).replace(' h ',':'),lg(s.i),lg(s.o)].join(';'))});
+    L.push([q(r.e.nombre),q(r.e.email),'TOTAL','','',(r.h/3600000).toFixed(2).replace('.',','),dur(r.h).replace(' h ',':'),';',';'].join(';'))});
+  return L.join('\r\n');
+}
+$('rCsv').addEventListener('click',()=>{
+  if(!rep)return;
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='fichaje-'+dk(rep.a).slice(0,7)+'.csv';document.body.appendChild(a);a.click();a.remove();toast('CSV descargado')}
+  catch(_){toast('No se pudo descargar: usá Copiar CSV',true)}
+});
+$('rCopy').addEventListener('click',async()=>{if(!rep)return;try{await navigator.clipboard.writeText(csv());toast('CSV copiado: pegalo en Excel o Sheets')}catch(_){toast('No se pudo copiar',true)}});
+
+/* ---------- Arranque ---------- */
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
+tick();setInterval(tick,1000);
+setInterval(()=>{if(me&&view==='marcar')renderMine()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){tick();if(view==='marcar')loadMine();if(view==='hoy')loadHoy()}});
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;show('login')}});
+start().catch(e=>{show('login');$('lErr').textContent=nice(e.message)});
+}
+</script>
+</body>
+</html>

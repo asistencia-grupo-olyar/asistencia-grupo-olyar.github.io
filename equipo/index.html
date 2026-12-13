@@ -80,6 +80,8 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);white-space:nowrap}
 th{font-weight:500;color:var(--mute);font-size:14px;border-top:0}
 td.num,th.num{text-align:right}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+#pRes .li .s{color:var(--ink);font-size:15px;flex:1 1 220px}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
 #login{max-width:420px;margin:0 auto;padding-top:8vh}
 #login form{display:grid;gap:14px;margin-top:20px}
@@ -178,6 +180,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
     <h2>Puestos de trabajo</h2>
     <form class="card" id="pForm">
       <h3 id="pFormT">Nuevo puesto</h3>
+      <div class="tools">
+        <label style="flex:1 1 260px">Dirección<input id="pDir" placeholder="Av. Corrientes 1234, CABA" autocomplete="off" enterkeyhint="search"></label>
+        <button class="btn" id="pFind" type="button">Buscar dirección</button>
+      </div>
+      <div id="pRes" class="list"></div>
       <div class="grid">
         <label>Nombre<input id="pNom" required placeholder="Oficina central"></label>
         <label>Coordenadas<input id="pCoord" required inputmode="decimal" placeholder="-34.6037, -58.3816" autocomplete="off"></label>
@@ -188,7 +195,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
         <button class="btn solid" type="submit" id="pSubmit">Guardar puesto</button>
         <button class="btn" type="button" id="pCancel" hidden>Cancelar</button>
       </div>
-      <p class="hint">Las coordenadas las sacás de Google Maps: mantené apretado el lugar y copiá los números. O pará en el lugar y tocá <b>Usar mi ubicación actual</b>.</p>
+      <p class="hint">Escribí la dirección con calle, número y localidad, tocá <b>Buscar dirección</b> y elegí la correcta: las coordenadas se completan solas. También podés pegar las coordenadas de Google Maps (mantené apretado el lugar y copiá los números) o, estando en el lugar, tocar <b>Usar mi ubicación actual</b>.</p>
     </form>
     <div id="pList" class="list"></div>
   </div></div></section>
@@ -232,7 +239,7 @@ const fDay=new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'
 const fMon=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'});
 const mapA=(lat,lng)=>'<a href="https://www.google.com/maps?q='+(+lat)+','+(+lng)+'" target="_blank" rel="noopener">mapa</a>';
 const getLoc=()=>new Promise((ok,ko)=>{if(!navigator.geolocation)return ko(new Error('nogeo'));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),ko,{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
-const nice=m=>String(m||'Error').replace('Estas a','Estás a').replace('Sin ubicacion: activa el GPS y el permiso','Sin ubicación: activá el GPS y el permiso de ubicación').replace('Invalid login credentials','Mail o contraseña incorrectos').replace('Failed to fetch','Sin conexión. Revisá internet y probá de nuevo.');
+const nice=m=>String(m||'Error').replace('Estas a','Estás a').replace('Sin ubicacion: activa el GPS y el permiso','Sin ubicación: activá el GPS y el permiso de ubicación').replace('Invalid login credentials','Mail o contraseña incorrectos').replace('Failed to fetch','Sin conexión. Revisá internet y probá de nuevo.').replace(/.*'direccion' column.*/,'Falta actualizar la base de datos: corré en Supabase el SQL de la dirección.');
 
 let me=null,myMarks=[],puestos=[],tt,view='marcar';
 
@@ -395,9 +402,9 @@ async function loadPuestos(quiet){
     const {data,error}=await sb.from('puestos').select('*').order('nombre');if(error)throw error;puestos=data;
   }catch(e){if(!quiet)toast(nice(e.message),true);return}
   if(quiet===true)return;
-  $('pList').innerHTML=puestos.map(p=>'<div class="li"><div><div class="n">'+esc(p.nombre)+'</div><div class="s">'+(+p.lat).toFixed(5)+', '+(+p.lng).toFixed(5)+' · radio '+esc(p.radio_m)+' m · '+mapA(p.lat,p.lng)+'</div></div><div class="tools"><button class="btn sm" type="button" data-ed="'+p.id+'">Editar</button><button class="btn sm warn" type="button" data-del="'+p.id+'">Borrar</button></div></div>').join('')||'<div class="empty">Todavía no hay puestos. Cargá el primero arriba.</div>';
+  $('pList').innerHTML=puestos.map(p=>'<div class="li"><div><div class="n">'+esc(p.nombre)+'</div>'+(p.direccion?'<div class="s">'+esc(p.direccion)+'</div>':'')+'<div class="s">'+(+p.lat).toFixed(5)+', '+(+p.lng).toFixed(5)+' · radio '+esc(p.radio_m)+' m · '+mapA(p.lat,p.lng)+'</div></div><div class="tools"><button class="btn sm" type="button" data-ed="'+p.id+'">Editar</button><button class="btn sm warn" type="button" data-del="'+p.id+'">Borrar</button></div></div>').join('')||'<div class="empty">Todavía no hay puestos. Cargá el primero arriba.</div>';
 }
-function resetP(){editP=null;$('pForm').reset();$('pRad').value=150;$('pFormT').textContent='Nuevo puesto';$('pCancel').hidden=true}
+function resetP(){editP=null;$('pForm').reset();$('pRes').innerHTML='';$('pRad').value=150;$('pFormT').textContent='Nuevo puesto';$('pCancel').hidden=true}
 $('pHere').addEventListener('click',async()=>{
   const b=$('pHere');b.disabled=true;b.textContent='Ubicando…';
   try{const c=await getLoc();$('pCoord').value=c.latitude.toFixed(6)+', '+c.longitude.toFixed(6);toast('Ubicación tomada (precisión '+Math.round(c.accuracy)+' m)')}
@@ -408,15 +415,34 @@ $('pForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const m=$('pCoord').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);
   if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){toast('Coordenadas no válidas. Ejemplo: -34.6037, -58.3816',true);return}
-  const row={nombre:$('pNom').value.trim(),lat:+m[1],lng:+m[2],radio_m:Math.min(5000,Math.max(30,parseInt($('pRad').value)||150))};
+  const row={nombre:$('pNom').value.trim(),direccion:$('pDir').value.trim()||null,lat:+m[1],lng:+m[2],radio_m:Math.min(5000,Math.max(30,parseInt($('pRad').value)||150))};
   const {error}=editP?await sb.from('puestos').update(row).eq('id',editP):await sb.from('puestos').insert(row);
   if(error){toast(nice(error.message),true);return}
   toast(editP?'Puesto actualizado':'Puesto creado');resetP();loadPuestos();
 });
 $('pCancel').addEventListener('click',resetP);
+let geoRes=[],lastQ=0;
+async function findAddr(){
+  const q=$('pDir').value.trim();
+  if(q.length<4){toast('Escribí la dirección con calle, número y localidad',true);return}
+  const b=$('pFind');b.disabled=true;b.textContent='Buscando…';
+  const wait=1100-(Date.now()-lastQ);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastQ=Date.now();
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=ar&accept-language=es&q='+encodeURIComponent(q));
+    if(!r.ok)throw new Error(r.status);
+    geoRes=await r.json();
+    $('pRes').innerHTML=geoRes.length?'<p class="hint" style="margin:0">Elegí la dirección correcta:</p>'+geoRes.map((x,i)=>'<div class="li"><div class="s">'+esc(x.display_name)+'</div><div class="tools"><a class="btn sm" href="https://www.google.com/maps?q='+(+x.lat)+','+(+x.lon)+'" target="_blank" rel="noopener">Ver mapa</a><button class="btn sm solid" type="button" data-pick="'+i+'">Usar esta</button></div></div>').join(''):'<p class="hint">No encontré esa dirección. Probá agregando la localidad y la provincia, o cargá las coordenadas.</p>';
+  }catch(_){toast('No pude buscar la dirección. Probá de nuevo o cargá las coordenadas.',true)}
+  b.disabled=false;b.textContent='Buscar dirección';
+}
+$('pFind').addEventListener('click',findAddr);
+$('pDir').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findAddr()}});
+$('pRes').addEventListener('click',e=>{const k=e.target.closest('[data-pick]');if(!k)return;const x=geoRes[+k.dataset.pick];
+  $('pCoord').value=(+x.lat).toFixed(6)+', '+(+x.lon).toFixed(6);$('pRes').innerHTML='';
+  if(!$('pNom').value.trim())$('pNom').focus();toast('Coordenadas cargadas. Revisá el nombre y el radio, y tocá Guardar puesto.')});
 $('pList').addEventListener('click',async e=>{
   const ed=e.target.closest('[data-ed]'),del=e.target.closest('[data-del]');
-  if(ed){const p=puestos.find(x=>x.id===+ed.dataset.ed);editP=p.id;$('pNom').value=p.nombre;$('pCoord').value=p.lat+', '+p.lng;$('pRad').value=p.radio_m;$('pFormT').textContent='Editar puesto';$('pCancel').hidden=false;$('pForm').scrollIntoView({behavior:'smooth'})}
+  if(ed){const p=puestos.find(x=>x.id===+ed.dataset.ed);editP=p.id;$('pNom').value=p.nombre;$('pDir').value=p.direccion||'';$('pRes').innerHTML='';$('pCoord').value=p.lat+', '+p.lng;$('pRad').value=p.radio_m;$('pFormT').textContent='Editar puesto';$('pCancel').hidden=false;$('pForm').scrollIntoView({behavior:'smooth'})}
   if(del){
     if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='¿Seguro? Tocá de nuevo';setTimeout(()=>{del.dataset.sure='';del.textContent='Borrar'},4000);return}
     const {error}=await sb.from('puestos').delete().eq('id',+del.dataset.del);

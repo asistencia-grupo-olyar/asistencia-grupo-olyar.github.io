@@ -261,12 +261,12 @@ function geoTxt(lbl,m){
   if(m.distancia_m==null)return '<span>'+lbl+': ubicación registrada · '+mapA(m.lat,m.lng)+'</span>';
   return '<span class="'+(m.en_puesto?'in':'out')+'">'+lbl+': '+(m.en_puesto?'en el puesto':'fuera del puesto')+' ('+fm(m.distancia_m)+') · '+mapA(m.lat,m.lng)+'</span>';
 }
-function histHTML(S,days){
+function histHTML(S,days,geo=true){
   const by={};S.forEach(s=>(by[dk(T(s.i.hora))]=by[dk(T(s.i.hora))]||[]).push(s));
   const keys=Object.keys(by).sort().reverse().slice(0,days||999);
   if(!keys.length)return '<div class="empty">Todavía no hay marcaciones.</div>';
   return keys.map(k=>{const L=by[k],tot=L.reduce((t,s)=>t+segEnd(s)-T(s.i.hora),0);
-    return '<div class="day"><h3><b>'+esc(fDay.format(T(L[0].i.hora)))+'</b><span>'+dur(tot)+'</span></h3>'+L.map(s=>'<div class="seg'+(s.open?' open':'')+(s.miss?' miss':'')+'"><div class="sr"><span class="t">'+hm(T(s.i.hora))+' → '+(s.o?hm(T(s.o.hora))+(dk(T(s.o.hora))!==k?' (+1)':''):'…')+'</span><span class="m">'+dur(segEnd(s)-T(s.i.hora))+'</span></div><div class="geo">'+geoTxt('Entrada',s.i)+geoTxt('Salida',s.o)+'</div></div>').join('')+'</div>'}).join('');
+    return '<div class="day"><h3><b>'+esc(fDay.format(T(L[0].i.hora)))+'</b><span>'+dur(tot)+'</span></h3>'+L.map(s=>'<div class="seg'+(s.open?' open':'')+(s.miss?' miss':'')+'"><div class="sr"><span class="t">'+hm(T(s.i.hora))+' → '+(s.o?hm(T(s.o.hora))+(dk(T(s.o.hora))!==k?' (+1)':''):'…')+'</span><span class="m">'+dur(segEnd(s)-T(s.i.hora))+'</span></div>'+(geo?'<div class="geo">'+geoTxt('Entrada',s.i)+geoTxt('Salida',s.o)+'</div>':'')+'</div>').join('')+'</div>'}).join('');
 }
 
 /* ---------- Sesión ---------- */
@@ -309,8 +309,8 @@ async function loadMine(){
   const now=Date.now(),from=Math.min(addDays(sod(now),-31),sow(now),som(now))-86400000;
   try{
     myMarks=await all(()=>sb.from('marcaciones').select('*').eq('empleado_id',me.id).gte('hora',new Date(from).toISOString()).order('hora',{ascending:true}));
-    if(me.puesto_id){const {data}=await sb.from('puestos').select('nombre,radio_m').eq('id',me.puesto_id).maybeSingle();$('myPlace').textContent=data?'Tu puesto: '+data.nombre+' (radio '+data.radio_m+' m)':''}
-    else $('myPlace').textContent='Sin puesto asignado: la ubicación se registra pero no se controla.';
+    if(me.puesto_id){const {data}=await sb.from('puestos').select('nombre,radio_m').eq('id',me.puesto_id).maybeSingle();$('myPlace').textContent=data?'Tu puesto: '+data.nombre+(me.rol==='admin'?' (radio '+data.radio_m+' m)':''):''}
+    else $('myPlace').textContent=me.rol==='admin'?'Sin puesto asignado: la ubicación se registra pero no se controla.':'';
   }catch(e){toast(nice(e.message),true)}
   renderMine();
 }
@@ -321,7 +321,7 @@ function renderMine(){
   $('sHoy').textContent=dur(worked(S,t0,addDays(t0,1)));
   $('sSem').textContent=dur(worked(S,sow(now),addDays(sow(now),7)));
   $('sMes').textContent=dur(worked(S,som(now),addMonths(som(now),1)));
-  $('myHist').className='';$('myHist').innerHTML=histHTML(S.filter(s=>T(s.i.hora)>=addDays(t0,-30)));
+  $('myHist').className='';$('myHist').innerHTML=histHTML(S.filter(s=>T(s.i.hora)>=addDays(t0,-30)),0,me.rol==='admin');
 }
 $('go').addEventListener('click',async()=>{
   const b=$('go'),lbl=b.textContent;b.disabled=true;b.textContent='Verificando ubicación…';
@@ -329,9 +329,10 @@ $('go').addEventListener('click',async()=>{
   b.textContent='Registrando…';
   const {data,error}=await sb.rpc('marcar',{p_lat:c?+c.latitude.toFixed(6):null,p_lng:c?+c.longitude.toFixed(6):null,p_precision:c?Math.round(c.accuracy):null});
   b.disabled=false;b.textContent=lbl;
-  if(error){toast(nice(error.message),true);return}
+  const adm=me.rol==='admin';
+  if(error){toast(adm||!/^Estas a/.test(error.message)?nice(error.message):'Estás fuera de tu puesto de trabajo: no podés marcar desde acá.',true);return}
   const m=Array.isArray(data)?data[0]:data;
-  const where=m.lat==null?' · sin ubicación':m.distancia_m==null?'':m.en_puesto?' · en el puesto':' · FUERA del puesto ('+fm(m.distancia_m)+')';
+  const where=m.lat==null?' · sin ubicación':m.distancia_m==null?'':m.en_puesto?' · en el puesto':' · FUERA del puesto'+(adm?' ('+fm(m.distancia_m)+')':'');
   toast((m.tipo==='entrada'?'Entrada ':'Salida ')+hm(T(m.hora))+where,m.en_puesto===false);
   try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
   myMarks.push(m);renderMine();

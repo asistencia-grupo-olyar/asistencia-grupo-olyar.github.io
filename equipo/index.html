@@ -392,10 +392,10 @@ async function loadEmps(){
       '<label>Jornada (h por día)<input name="jornada_h" type="number" min="1" max="16" step="0.5" value="'+esc(e.jornada_h)+'"></label>'+
       '<label>Rol<select name="rol"'+(self?' disabled':'')+'><option value="empleado"'+(e.rol==='empleado'?' selected':'')+'>Empleado</option><option value="admin"'+(e.rol==='admin'?' selected':'')+'>Administrador</option></select></label>'+
       '<label>Estado<select name="activo"'+(self?' disabled':'')+'><option value="1"'+(e.activo?' selected':'')+'>Activo</option><option value="0"'+(!e.activo?' selected':'')+'>Dado de baja</option></select></label>'+
-      '</div><div class="ho"><h3>Home office</h3><div class="days"><label><input type="checkbox" name="ho_ok"'+(e.ho_permitido?' checked':'')+'>Puede hacer home office</label></div>'+
-      '<div class="tools"><label style="flex:1 1 240px">Domicilio<input name="ho_direccion" value="'+esc(e.ho_direccion)+'" placeholder="Calle 123, Localidad" autocomplete="off" enterkeyhint="search"></label><button class="btn" type="button" data-hofind>Buscar dirección</button></div><div class="hores list"></div>'+
+      '</div><div class="ho"><h3>Home office</h3><div class="days"><label><input type="checkbox" name="ho_ok"'+(e.ho_permitido?' checked':'')+'>Puede hacer home office</label></div>'+'<p class="hint">Con el tilde alcanza: no hace falta cargar el domicilio. El empleado puede marcar desde cualquier lugar y en Reportes ves en el mapa desde dónde marcó. Si querés, podés cargar el domicilio: en ese caso solo puede marcar en su puesto o en su casa.</p>'+
+      '<div class="tools"><label style="flex:1 1 240px">Domicilio (opcional)<input name="ho_direccion" value="'+esc(e.ho_direccion)+'" placeholder="Calle 123, Localidad" autocomplete="off" enterkeyhint="search"></label><button class="btn" type="button" data-hofind>Buscar dirección</button></div><div class="hores list"></div>'+
       '<div class="grid"><label>Coordenadas del domicilio<input name="ho_coord" value="'+(e.ho_lat!=null?esc(e.ho_lat+', '+e.ho_lng):'')+'" placeholder="-34.6037, -58.3816" inputmode="decimal" autocomplete="off"></label><label>Radio del domicilio (metros)<input name="ho_radio_m" type="number" min="30" max="5000" step="10" value="'+esc(e.ho_radio_m||150)+'"></label></div>'+
-      '<p class="hint">Con home office permitido puede marcar cualquier día en su puesto o en su domicilio. Si no cargás domicilio, puede marcar desde cualquier lugar.</p></div>'+
+      '</div>'+
       '<div class="tools"><button class="btn solid" type="submit">Guardar</button></div></form>'}).join('')||'<div class="empty">No hay usuarios todavía.</div>';
   }catch(e){$('empList').innerHTML='';toast(nice(e.message),true)}
 }

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fichaje personal</title>
+<title>Asistencia Laboral personal</title>
 <meta name="claude:search" content="App personal para marcar entrada y salida del trabajo desde el celular. Un botón grande registra la hora, muestra el tiempo trabajado hoy, en la semana y en el mes, con historial de solo lectura y control de ubicación contra el puesto de trabajo y exportación a CSV. Estilo de instrumento de precisión, gris aluminio con naranja. Reloj de fichar, control horario, registro de jornada.">
 <meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Fichaje">
+<meta name="apple-mobile-web-app-title" content="Asistencia">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,7 +84,7 @@ footer{color:var(--mute);font-size:14px}
 </head>
 <body>
 <div class="band"><div class="wrap">
-  <header><h1>Fichaje</h1><span id="date"></span></header>
+  <header><h1>Asistencia Laboral</h1><span id="date"></span></header>
   <div id="clock">--:--</div>
   <div id="status"></div>
   <div class="scale" id="scale" aria-hidden="true"></div>
@@ -146,8 +146,10 @@ footer{color:var(--mute);font-size:14px}
 
 <script>
 {
-const K='fichaje-v1';
+const K='asistencia-v1';
 let S={e:[],goal:8,place:null,rad:150,mode:'block'};
+// Pasa los datos guardados con el nombre anterior (fichaje-v1) al nombre nuevo
+try{if(!localStorage.getItem(K)&&localStorage.getItem('fichaje-v1')){localStorage.setItem(K,localStorage.getItem('fichaje-v1'));localStorage.removeItem('fichaje-v1')}}catch(_){}
 try{const r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(_){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
 const $=id=>document.getElementById(id);
@@ -276,7 +278,7 @@ function csv(){
   return L.join('\r\n');
 }
 $('csv').addEventListener('click',()=>{
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='fichaje-'+$('mes').value+'.csv';document.body.appendChild(a);a.click();a.remove();toast('CSV descargado',false)}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='asistencia-'+$('mes').value+'.csv';document.body.appendChild(a);a.click();a.remove();toast('CSV descargado',false)}
   catch(_){toast('No se pudo descargar: usá Copiar CSV',false)}
 });
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());toast('CSV copiado, pegalo en Excel o Sheets',false)}catch(_){toast('No se pudo copiar',false)}});

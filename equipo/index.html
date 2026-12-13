@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fichaje equipo</title>
+<title>Asistencia Laboral</title>
 <meta name="claude:search" content="App para marcar entrada y salida del trabajo con usuarios: cada empleado entra con su mail y marca desde el celular, con control de ubicación contra su puesto. El administrador ve quién está trabajando, gestiona empleados y puestos, y saca reportes mensuales de horas en CSV. Reloj de fichar, control horario de personal.">
 <meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Fichaje">
+<meta name="apple-mobile-web-app-title" content="Asistencia">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
 <body>
 
 <div class="band" id="login" hidden>
-  <h1 style="font-size:36px">Fichaje</h1>
+  <h1 style="font-size:36px;line-height:1.1">Asistencia Laboral</h1>
   <p class="hint" style="font-size:16px">Entrá con el mail y la contraseña que te dio tu empleador.</p>
   <form id="lForm">
     <label>Mail<input id="lMail" type="email" autocomplete="username" required></label>
@@ -118,7 +118,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
 <div id="app" hidden>
   <div class="band" style="padding-bottom:0"><div class="wrap">
     <header>
-      <h1>Fichaje</h1>
+      <h1>Asistencia Laboral</h1>
       <span class="who"><span id="whoName"></span><button class="btn sm" id="logout" type="button">Salir</button></span>
     </header>
     <nav id="nav" hidden>
@@ -514,7 +514,7 @@ function csv(){
 }
 $('rCsv').addEventListener('click',()=>{
   if(!rep)return;
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='fichaje-'+dk(rep.a).slice(0,7)+'.csv';document.body.appendChild(a);a.click();a.remove();toast('CSV descargado')}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='asistencia-'+dk(rep.a).slice(0,7)+'.csv';document.body.appendChild(a);a.click();a.remove();toast('CSV descargado')}
   catch(_){toast('No se pudo descargar: usá Copiar CSV',true)}
 });
 $('rCopy').addEventListener('click',async()=>{if(!rep)return;try{await navigator.clipboard.writeText(csv());toast('CSV copiado: pegalo en Excel o Sheets')}catch(_){toast('No se pudo copiar',true)}});

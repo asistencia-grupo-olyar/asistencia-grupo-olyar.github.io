@@ -94,6 +94,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
 #login{max-width:420px;margin:0 auto;padding-top:8vh}
 #login form{display:grid;gap:14px;margin-top:20px}
+#login .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:64px;font-weight:700;font-size:17px;color:light-dark(#0f172a,#f1f1f2)}
+#login .brand span{width:9px;height:9px;border-radius:50%;background:#2563eb}
 #lErr{color:var(--bad);min-height:24px;margin:0}
 .pw{position:relative}
 .pw input{padding-right:52px}
@@ -122,6 +124,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
     <p id="lErr" role="alert"></p>
     <button class="btn solid" type="submit" style="min-height:52px;font-size:18px">Entrar</button>
   </form>
+  <div class="brand"><span aria-hidden="true"></span>Grupo Olyar</div>
 </div>
 
 <div id="boot" class="band"><div class="wrap loading">Cargando…</div></div>

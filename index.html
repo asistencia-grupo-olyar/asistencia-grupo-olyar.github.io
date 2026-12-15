@@ -315,6 +315,7 @@ function geoTxt(lbl,m){
   if(!m)return '';
   if(m.lat==null)return '<span>'+lbl+': sin ubicación</span>';
   if(m.lugar==='casa')return '<span class="in">'+lbl+': home office'+(m.distancia_m!=null?' ('+fm(m.distancia_m)+')':' (sin domicilio cargado)')+' · '+mapA(m.lat,m.lng)+'</span>';
+  if(m.lugar==='puesto')return '<span class="in">'+lbl+': en el puesto'+(m.distancia_m!=null?' ('+fm(m.distancia_m)+')':'')+' · '+mapA(m.lat,m.lng)+'</span>';
   if(m.distancia_m==null)return '<span>'+lbl+': ubicación registrada · '+mapA(m.lat,m.lng)+'</span>';
   return '<span class="'+(m.en_puesto?'in':'out')+'">'+lbl+': '+(m.en_puesto?'en el puesto':'fuera del puesto')+' ('+fm(m.distancia_m)+') · '+mapA(m.lat,m.lng)+'</span>';
 }
@@ -400,7 +401,7 @@ $('go').addEventListener('click',async()=>{
   const adm=me.rol==='admin';
   if(error){toast(adm||!/^Estas a/.test(error.message)?nice(error.message):'Estás fuera de tu puesto de trabajo: no podés marcar desde acá.',true);return}
   const m=Array.isArray(data)?data[0]:data;
-  const where=m.lugar==='casa'?' · home office':m.lat==null?' · sin ubicación':m.distancia_m==null?'':m.en_puesto?' · en el puesto':' · FUERA del puesto'+(adm?' ('+fm(m.distancia_m)+')':'');
+  const where=m.lugar==='casa'?' · home office':m.lugar==='puesto'?' · en el puesto':m.lat==null?' · sin ubicación':m.distancia_m==null?'':m.en_puesto?' · en el puesto':' · FUERA del puesto'+(adm?' ('+fm(m.distancia_m)+')':'');
   toast((m.tipo==='entrada'?'Entrada ':'Salida ')+hm(T(m.hora))+where,m.en_puesto===false);
   try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
   myMarks.push(m);renderMine();
@@ -608,7 +609,7 @@ $('rBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');
 $('rBody').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-i]');if(tr)tr.click()}});
 function csv(){
   if(!rep)return '';
-  const lg=m=>!m?';':m.lugar==='casa'?'home office;'+(m.distancia_m??''):m.lat==null?'sin ubicación;':m.distancia_m==null?'registrada;':(m.en_puesto?'en el puesto;':'fuera;')+m.distancia_m;
+  const lg=m=>!m?';':m.lugar==='casa'?'home office;'+(m.distancia_m??''):m.lugar==='puesto'?'en el puesto;'+(m.distancia_m??''):m.lat==null?'sin ubicación;':m.distancia_m==null?'registrada;':(m.en_puesto?'en el puesto;':'fuera;')+m.distancia_m;
   const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
   const L=['Empleado;Mail;Fecha;Entrada;Salida;Horas;Horas (h:mm);Lugar entrada;Dist. entrada (m);Lugar salida;Dist. salida (m);Novedad'];
   const fc=k=>{const [y,mo,d]=k.split('-');return d+'/'+mo+'/'+y};

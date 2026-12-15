@@ -288,7 +288,8 @@ const esLab=(e,t)=>labs(e).includes(new Date(t).getDay()||7);
 const ausDe=(A,id,k)=>A.find(a=>(a.empleado_id==null||a.empleado_id===id)&&a.desde<=k&&a.hasta>=k);
 const fD=k=>{const [y,m,d]=k.split('-');return +d+'/'+ +m};
 const fRango=a=>a.desde===a.hasta?'el '+fD(a.desde):'del '+fD(a.desde)+' al '+fD(a.hasta);
-const nice=m=>String(m||'Error').replace('Estas fuera del puesto y de tu domicilio','Estás fuera de tu puesto y de tu domicilio: no podés marcar desde acá.').replace('Estas a','Estás a').replace('Sin ubicacion: activa el GPS y el permiso','Sin ubicación: activá el GPS y el permiso de ubicación').replace('Invalid login credentials','Mail o contraseña incorrectos').replace('Failed to fetch','Sin conexión. Revisá internet y probá de nuevo.').replace(/.*'(direccion|ho_\w+|lugar)' column.*/,'Falta actualizar la base de datos: corré en Supabase el SQL de la dirección.').replace(/.*('(dias_lab|alta)' column|ausencias).*/,'Falta actualizar la base de datos: corré en Supabase el SQL de ausencias.');
+const nice=m=>String(m||'Error').replace('Estas fuera del puesto y de tu domicilio','Estás fuera de tu puesto y de tu domicilio: no podés marcar desde acá.').replace('Estas a','Estás a').replace('Sin ubicacion: activa el GPS y el permiso','Sin ubicación: activá el GPS y el permiso de ubicación').replace('Invalid login credentials','Mail o contraseña incorrectos').replace('Failed to fetch','Sin conexión. Revisá internet y probá de nuevo.').replace(/.*'(direccion|ho_\w+|lugar)' column.*/,'Falta actualizar la base de datos: corré en Supabase el SQL de la dirección.').replace(/.*('(dias_lab|alta)' column|ausencias).*/,'Falta actualizar la base de datos: corré en Supabase el SQL de ausencias.').replace(/.*'marca_horario' column.*/,'Falta actualizar la base de datos: corré en Supabase el SQL de Marca horario.');
+const mh=e=>!e||e.marca_horario!==false; // false = no marca horario (ej. admin que solo controla)
 
 let me=null,myMarks=[],puestos=[],tt,view='marcar';
 
@@ -356,7 +357,9 @@ async function start_(){
   me=data;
   $('whoName').textContent=(me.nombre||me.email)+(me.rol==='admin'?' · admin':'');
   $('nav').hidden=me.rol!=='admin';
-  show('app');go('marcar');
+  const sinMarcar=me.rol==='admin'&&!mh(me);
+  $('nav').querySelector('[data-v=marcar]').hidden=sinMarcar;
+  show('app');go(sinMarcar?'hoy':'marcar');
   if(me.rol==='admin')loadPuestos();
 }
 function show(w){$('boot').hidden=true;$('login').hidden=w!=='login';$('app').hidden=w!=='app'}
@@ -435,6 +438,7 @@ async function loadHoy(){
     let w=0,n=0,o=0;
     const rows=E.map(e=>{
       const ms=M.filter(m=>m.empleado_id===e.id),last=ms[ms.length-1],today=ms.filter(m=>T(m.hora)>=t0);
+      if(!mh(e)&&!today.length)return '';
       const S=segs(ms),h=worked(S,t0,now),outs=today.filter(m=>m.en_puesto===false).length;o+=outs;
       let st;
       if(last&&last.tipo==='entrada'){w++;st='<span class="pill work">Trabajando desde '+hm(T(last.hora))+'</span>'}
@@ -447,7 +451,7 @@ async function loadHoy(){
       return '<div class="li"><div><div class="n">'+esc(e.nombre||e.email)+'</div><div class="s">'+(p?esc(p.nombre):'Sin puesto')+' · hoy '+dur(h)+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+st+(today.some(m=>m.lugar==='casa')?'<span class="pill ho">Home office</span>':'')+(outs?'<span class="pill bad">'+outs+' fuera del puesto</span>':'')+'</div></div>';
     });
     $('kWork').textContent=w;$('kNone').textContent=n;$('kOut').textContent=o;
-    $('hoyList').innerHTML=rows.join('')||'<div class="empty">No hay empleados activos.</div>';
+    $('hoyList').innerHTML=rows.filter(Boolean).join('')||'<div class="empty">No hay empleados activos.</div>';
   }catch(e){$('hoyList').innerHTML='';toast(nice(e.message),true)}
 }
 $('hoyRef').addEventListener('click',loadHoy);
@@ -467,7 +471,8 @@ async function loadEmps(){
       '<label>Rol<select name="rol"'+(self?' disabled':'')+'><option value="empleado"'+(e.rol==='empleado'?' selected':'')+'>Empleado</option><option value="admin"'+(e.rol==='admin'?' selected':'')+'>Administrador</option></select></label>'+
       '<label>Estado<select name="activo"'+(self?' disabled':'')+'><option value="1"'+(e.activo?' selected':'')+'>Activo</option><option value="0"'+(!e.activo?' selected':'')+'>Dado de baja</option></select></label>'+
       '<label>Fecha de alta<input name="alta" type="date" value="'+esc(e.alta||'')+'"></label>'+
-      '</div><div class="ho"><h3>Días que trabaja</h3><div class="days">'+DIAS.map((d,i)=>'<label class="dl"><input type="checkbox" name="dl" value="'+(i+1)+'"'+(labs(e).includes(i+1)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Un día tildado sin marcas y sin ausencia cargada cuenta como falta. Antes de la fecha de alta no se cuentan faltas.</p></div>'+
+      '</div><div class="ho"><h3>Horario</h3><div class="days"><label><input type="checkbox" name="mh"'+(mh(e)?' checked':'')+'>Marca horario</label></div><p class="hint">Destildalo para quien no cumple horario, por ejemplo un administrador que solo controla: no le aparece la pestaña Marcar, no figura en Hoy, Ausencias ni Reportes y no le cuentan faltas.</p></div>'+
+      '<div class="ho"><h3>Días que trabaja</h3><div class="days">'+DIAS.map((d,i)=>'<label class="dl"><input type="checkbox" name="dl" value="'+(i+1)+'"'+(labs(e).includes(i+1)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Un día tildado sin marcas y sin ausencia cargada cuenta como falta. Antes de la fecha de alta no se cuentan faltas.</p></div>'+
       '<div class="ho"><h3>Home office</h3><div class="days"><label><input type="checkbox" name="ho_ok"'+(e.ho_permitido?' checked':'')+'>Puede hacer home office</label></div>'+'<p class="hint">Con el tilde alcanza: no hace falta cargar el domicilio. El empleado puede marcar desde cualquier lugar y en Reportes ves en el mapa desde dónde marcó. Si querés, podés cargar el domicilio: en ese caso solo puede marcar en su puesto o en su casa.</p>'+
       '<div class="tools"><label style="flex:1 1 240px">Domicilio (opcional)<input name="ho_direccion" value="'+esc(e.ho_direccion)+'" placeholder="Calle 123, Localidad" autocomplete="off" enterkeyhint="search"></label><button class="btn" type="button" data-hofind>Buscar dirección</button></div><div class="hores list"></div>'+
       '<div class="grid"><label>Coordenadas del domicilio<input name="ho_coord" value="'+(e.ho_lat!=null?esc(e.ho_lat+', '+e.ho_lng):'')+'" placeholder="-34.6037, -58.3816" inputmode="decimal" autocomplete="off"></label><label>Radio del domicilio (metros)<input name="ho_radio_m" type="number" min="30" max="5000" step="10" value="'+esc(e.ho_radio_m||150)+'"></label></div>'+
@@ -480,6 +485,7 @@ $('empList').addEventListener('submit',async e=>{
   const row={nombre:v('nombre').trim(),puesto_id:v('puesto_id')?+v('puesto_id'):null,modo_fuera:v('modo_fuera'),jornada_h:+v('jornada_h')||8};
   if(id!==me.id){row.rol=v('rol');row.activo=v('activo')==='1'}
   row.ho_permitido=f.elements.ho_ok.checked;
+  row.marca_horario=f.elements.mh.checked;
   row.dias_lab=[...f.querySelectorAll('input[name=dl]:checked')].map(x=>+x.value);
   if(v('alta'))row.alta=v('alta');
   row.ho_direccion=v('ho_direccion').trim()||null;
@@ -509,8 +515,8 @@ async function loadAus(){
     const [E,A]=await Promise.all([all(()=>sb.from('empleados').select('*').eq('activo',true).order('nombre')),all(()=>sb.from('ausencias').select('*').gte('hasta',desde).order('desde',{ascending:false}))]);
     ausEmps=E;
     const cur=$('aEmp').value;
-    $('aEmp').innerHTML='<option value="*">Todos (feriado)</option>'+E.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.nombre||e.email)+'</option>').join('');
-    $('aEmp').value=[...$('aEmp').options].some(o=>o.value===cur)?cur:(E[0]?E[0].id:'*');
+    $('aEmp').innerHTML='<option value="*">Todos (feriado)</option>'+E.filter(mh).map(e=>'<option value="'+esc(e.id)+'">'+esc(e.nombre||e.email)+'</option>').join('');
+    $('aEmp').value=[...$('aEmp').options].some(o=>o.value===cur)?cur:((E.find(mh)||{}).id||'*');
     if(!$('aDesde').value){$('aDesde').value=dk(Date.now());$('aHasta').value=dk(Date.now())}
     const hoy=dk(Date.now()),nom=id=>{if(id==null)return 'Todos';const e=E.find(x=>x.id===id);return e?(e.nombre||e.email):'(dado de baja)'};
     $('aList').innerHTML=A.length?A.map(a=>'<div class="li"><div><div class="n">'+esc(nom(a.empleado_id))+' · '+TIPOS[a.tipo]+'</div><div class="s">'+fRango(a)+(a.nota?' · '+esc(a.nota):'')+'</div></div><div class="tools">'+(a.desde<=hoy&&a.hasta>=hoy?'<span class="pill aus">En curso</span>':a.desde>hoy?'<span class="pill off">Próxima</span>':'')+'<button class="btn sm warn" type="button" data-adel="'+a.id+'">Borrar</button></div></div>').join(''):'<div class="empty">No hay ausencias cargadas en los últimos 90 días.</div>';
@@ -611,8 +617,8 @@ async function loadRep(){
       const dset=new Set(inM.map(s=>dk(T(s.i.hora)))),aus=[],faltas=[],hoy=sod(Date.now());
       // Recorre el mes: ausencias (días laborables) y faltas (hasta ayer, desde la fecha de alta)
       for(let t=a;t<b;t=addDays(t,1)){const k=dk(t);if(!esLab(e,t)||dset.has(k))continue;const x=ausDe(A,e.id,k);
-        if(x)aus.push({k,x});else if(e.activo&&t<hoy&&!dset.has(k)&&(!e.alta||k>=e.alta))faltas.push(k)}
-      return{e,S,aus,faltas,h:worked(S,a,b),days:dset.size,out:inM.reduce((t,s)=>t+(s.i.en_puesto===false)+(s.o&&s.o.en_puesto===false),0),ho:new Set(inM.filter(s=>s.i.lugar==='casa').map(s=>dk(T(s.i.hora)))).size,miss:inM.filter(s=>s.miss).length}}).filter(r=>r.S.length||r.e.activo)};
+        if(x)aus.push({k,x});else if(e.activo&&mh(e)&&t<hoy&&!dset.has(k)&&(!e.alta||k>=e.alta))faltas.push(k)}
+      return{e,S,aus,faltas,h:worked(S,a,b),days:dset.size,out:inM.reduce((t,s)=>t+(s.i.en_puesto===false)+(s.o&&s.o.en_puesto===false),0),ho:new Set(inM.filter(s=>s.i.lugar==='casa').map(s=>dk(T(s.i.hora)))).size,miss:inM.filter(s=>s.miss).length}}).filter(r=>r.S.length||(r.e.activo&&mh(r.e)))};
     $('rBody').className='';
     $('rBody').innerHTML=rep.E.length?'<div class="scroll"><table><thead><tr><th>Empleado</th><th class="num">Días</th><th class="num">Horas</th><th class="num">Home office</th><th class="num">Fuera</th><th class="num">Sin salida</th><th class="num">Ausencias</th><th class="num">Faltas</th></tr></thead><tbody>'+rep.E.map((r,i)=>'<tr class="click" data-i="'+i+'" tabindex="0"><td>'+esc(r.e.nombre||r.e.email)+'</td><td class="num">'+r.days+'</td><td class="num">'+dur(r.h)+'</td><td class="num">'+r.ho+'</td><td class="num"'+(r.out?' style="color:var(--bad);font-weight:500"':'')+'>'+r.out+'</td><td class="num"'+(r.miss?' style="color:var(--bad);font-weight:500"':'')+'>'+r.miss+'</td><td class="num">'+r.aus.length+'</td><td class="num"'+(r.faltas.length?' style="color:var(--bad);font-weight:500"':'')+'>'+r.faltas.length+'</td></tr>').join('')+'</tbody></table></div><p class="hint" style="margin-top:8px">Tocá un empleado para ver el detalle por día.</p>':'<div class="empty">No hay datos en este mes.</div>';
   }catch(e){$('rBody').className='';$('rBody').textContent='';toast(nice(e.message),true)}

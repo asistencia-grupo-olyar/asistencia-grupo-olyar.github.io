@@ -127,7 +127,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
   <div class="brand"><span aria-hidden="true"></span>Grupo Olyar</div>
 </div>
 
-<div id="boot" class="band"><div class="wrap loading">Cargando…</div></div>
+<div id="boot" class="band"><div class="wrap"><div id="bootMsg" class="loading">Cargando…</div><button class="btn" id="bootRetry" type="button" hidden style="margin-top:14px">Reintentar</button></div></div>
 
 <div id="app" hidden>
   <div class="band" style="padding-bottom:0"><div class="wrap">
@@ -328,10 +328,29 @@ function histHTML(S,days,geo=true){
 }
 
 /* ---------- Sesión ---------- */
+// Error de red (sin internet, celu recién despierto): NO es motivo para pedir el login de nuevo
+const esRed=e=>!e||/fetch|network|timeout|load failed|conexi|abort|5\d\d/i.test(String(e.message||e)+' '+(e.status||''));
+function sinRed(){$('boot').hidden=false;$('login').hidden=true;$('app').hidden=true;$('bootMsg').className='';$('bootMsg').textContent='Sin conexión. Tu sesión sigue abierta: cuando vuelva internet, la app se abre sola.';$('bootRetry').hidden=false}
+let starting=false;
 async function start(){
-  const {data:{session}}=await sb.auth.getSession();
-  if(!session){show('login');return}
-  const {data,error}=await sb.from('empleados').select('*').eq('id',session.user.id).maybeSingle();
+  if(starting)return;starting=true;
+  try{await start_()}finally{starting=false}
+}
+async function start_(){
+  $('bootMsg').className='loading';$('bootMsg').textContent='Cargando…';$('bootRetry').hidden=true;
+  const r=await sb.auth.getSession();let session=r.data.session;
+  if(!session){
+    // Si la sesión guardada no se pudo renovar por falta de red, no la tiramos
+    const guardada=Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k));
+    if(guardada&&(r.error?esRed(r.error):!navigator.onLine)){sinRed();return}
+    show('login');return}
+  let {data,error}=await sb.from('empleados').select('*').eq('id',session.user.id).maybeSingle();
+  if(error&&/jwt|token|401/i.test(error.message+' '+(error.code||''))){
+    const rr=await sb.auth.refreshSession();
+    if(rr.data&&rr.data.session)({data,error}=await sb.from('empleados').select('*').eq('id',session.user.id).maybeSingle());
+    else if(rr.error&&esRed(rr.error)){sinRed();return}
+  }
+  if(error&&esRed(error)){sinRed();return}
   if(error){show('login');$('lErr').textContent=nice(error.message);return}
   if(!data||!data.activo){await sb.auth.signOut();show('login');$('lErr').textContent='Tu usuario no está habilitado. Hablá con el administrador.';return}
   me=data;
@@ -633,9 +652,13 @@ $('rCopy').addEventListener('click',async()=>{if(!rep)return;try{await navigator
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
 tick();setInterval(tick,1000);
 setInterval(()=>{if(me&&view==='marcar')renderMine()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){tick();if(view==='marcar')loadMine();if(view==='hoy')loadHoy()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!me&&!$('boot').hidden)start().catch(sinRed);if(!document.hidden&&me){tick();if(view==='marcar')loadMine();if(view==='hoy')loadHoy()}});
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;show('login')}});
-start().catch(e=>{show('login');$('lErr').textContent=nice(e.message)});
+$('bootRetry').addEventListener('click',()=>start().catch(sinRed));
+window.addEventListener('online',()=>{if(!me&&!$('boot').hidden)start().catch(sinRed)});
+// Pide al navegador que no borre los datos guardados (la sesión) para liberar espacio
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(_){}
+start().catch(e=>{if(esRed(e))sinRed();else{show('login');$('lErr').textContent=nice(e.message)}});
 }
 </script>
 </body>

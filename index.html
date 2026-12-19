@@ -66,6 +66,8 @@ input,select{font:16px var(--f);min-height:44px;padding:0 10px;border:1px solid 
 .card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .hint{color:var(--mute);font-size:14px;margin:0}
+.sinp{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:light-dark(#fdf0c8,#4a3b10);color:light-dark(#7a5600,#f5d77a);font-size:14px;font-weight:600}
+.sinp:empty{display:none}
 .pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:14px;background:var(--card)}
 .pill.work{background:var(--acc);color:#fff}.pill.off{background:var(--card);color:var(--mute)}.pill.bad{background:var(--bad);color:#fff}
 .big{font-size:clamp(34px,9vw,56px);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
@@ -529,21 +531,31 @@ async function loadEmps(){
     $('empList').innerHTML=E.map(e=>{const k=e.id,self=k===me.id;
       return '<form class="card" data-id="'+esc(k)+'"><div class="tools" style="justify-content:space-between;align-items:center"><h3>'+esc(e.nombre||'(sin nombre)')+'</h3><span class="hint">'+esc(e.email)+'</span></div><div class="grid">'+
       '<label>Nombre<input name="nombre" value="'+esc(e.nombre)+'"></label>'+
-      '<label>Puesto<select name="puesto_id"><option value="">Sin puesto (no controla ubicación)</option>'+puestos.map(p=>'<option value="'+p.id+'"'+(p.id===e.puesto_id?' selected':'')+'>'+esc(p.nombre)+'</option>').join('')+'</select></label>'+
+      '<label>Puesto<select name="puesto_id"><option value="">Sin puesto</option>'+puestos.map(p=>'<option value="'+p.id+'"'+(p.id===e.puesto_id?' selected':'')+'>'+esc(p.nombre)+'</option>').join('')+'</select></label>'+
       '<label>Si marca fuera del puesto<select name="modo_fuera"><option value="bloquear"'+(e.modo_fuera==='bloquear'?' selected':'')+'>No dejar marcar</option><option value="registrar"'+(e.modo_fuera==='registrar'?' selected':'')+'>Registrar como fuera</option></select></label>'+
       '<label>Jornada (h por día)<input name="jornada_h" type="number" min="1" max="16" step="0.5" value="'+esc(e.jornada_h)+'"></label>'+
       '<label>Rol<select name="rol"'+(self?' disabled':'')+'><option value="empleado"'+(e.rol==='empleado'?' selected':'')+'>Empleado</option><option value="admin"'+(e.rol==='admin'?' selected':'')+'>Administrador</option></select></label>'+
       '<label>Estado<select name="activo"'+(self?' disabled':'')+'><option value="1"'+(e.activo?' selected':'')+'>Activo</option><option value="0"'+(!e.activo?' selected':'')+'>Dado de baja</option></select></label>'+
       '<label>Fecha de alta<input name="alta" type="date" value="'+esc(e.alta||'')+'"></label>'+
-      '</div><div class="ho"><h3>Horario</h3><div class="days"><label><input type="checkbox" name="mh"'+(mh(e)?' checked':'')+'>Marca horario</label></div><p class="hint">Destildalo para quien no cumple horario, por ejemplo un administrador que solo controla: no le aparece la pestaña Marcar, no figura en Hoy, Ausencias ni Reportes y no le cuentan faltas.</p></div>'+
+      '</div><p class="sinp"></p><div class="ho"><h3>Horario</h3><div class="days"><label><input type="checkbox" name="mh"'+(mh(e)?' checked':'')+'>Marca horario</label></div><p class="hint">Destildalo para quien no cumple horario, por ejemplo un administrador que solo controla: no le aparece la pestaña Marcar, no figura en Hoy, Ausencias ni Reportes y no le cuentan faltas.</p></div>'+
       '<div class="ho"><h3>Días que trabaja</h3><div class="days">'+DIAS.map((d,i)=>'<label class="dl"><input type="checkbox" name="dl" value="'+(i+1)+'"'+(labs(e).includes(i+1)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Un día tildado sin marcas y sin ausencia cargada cuenta como falta. Antes de la fecha de alta no se cuentan faltas.</p></div>'+
       '<div class="ho"><h3>Home office</h3><div class="days"><label><input type="checkbox" name="ho_ok"'+(e.ho_permitido?' checked':'')+'>Puede hacer home office</label></div>'+'<p class="hint">Con el tilde alcanza: no hace falta cargar el domicilio. El empleado puede marcar desde cualquier lugar y en Reportes ves en el mapa desde dónde marcó. Si querés, podés cargar el domicilio: en ese caso solo puede marcar en su puesto o en su casa.</p>'+
       '<div class="tools"><label style="flex:1 1 240px">Domicilio (opcional)<input name="ho_direccion" value="'+esc(e.ho_direccion)+'" placeholder="Calle 123, Localidad" autocomplete="off" enterkeyhint="search"></label><button class="btn" type="button" data-hofind>Buscar dirección</button></div><div class="hores list"></div>'+
       '<div class="grid"><label>Coordenadas del domicilio<input name="ho_coord" value="'+(e.ho_lat!=null?esc(e.ho_lat+', '+e.ho_lng):'')+'" placeholder="-34.6037, -58.3816" inputmode="decimal" autocomplete="off"></label><label>Radio del domicilio (metros)<input name="ho_radio_m" type="number" min="30" max="5000" step="10" value="'+esc(e.ho_radio_m||150)+'"></label></div>'+
       '</div>'+
       '<div class="tools"><button class="btn solid" type="submit">Guardar</button></div></form>'}).join('')||'<div class="empty">No hay usuarios todavía.</div>';
+    $('empList').querySelectorAll('form[data-id]').forEach(sinPuesto);
   }catch(e){$('empList').innerHTML='';toast(nice(e.message),true)}
 }
+function sinPuesto(f){
+  const x=f.querySelector('.sinp');if(!x)return;
+  if(f.elements.puesto_id.value){x.textContent='';return}
+  x.textContent=f.elements.ho_ok.checked&&f.elements.ho_coord.value.trim()
+    ?'⚠ Sin puesto: con el domicilio cargado, solo puede marcar en su casa. Asignale un puesto para que pueda marcar en la oficina.'
+    :'⚠ Sin puesto: puede marcar desde cualquier lugar y la app no controla dónde está.';
+}
+['input','change'].forEach(t=>$('empList').addEventListener(t,e=>{const f=e.target.closest&&e.target.closest('form[data-id]');if(f)sinPuesto(f)}));
+$('empList').addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('form[data-id]');if(f)setTimeout(()=>sinPuesto(f),0)});
 $('empList').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,id=f.dataset.id,v=n=>f.elements[n].value;
   const row={nombre:v('nombre').trim(),puesto_id:v('puesto_id')?+v('puesto_id'):null,modo_fuera:v('modo_fuera'),jornada_h:+v('jornada_h')||8};

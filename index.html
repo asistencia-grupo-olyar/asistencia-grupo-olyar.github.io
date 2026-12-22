@@ -322,6 +322,8 @@ function toast(msg,err){const t=$('toast');t.textContent=msg;t.classList.toggle(
 // Trae todas las filas (paginando de a 1000)
 async function all(q){let out=[],i=0;for(;;){const {data,error}=await q().range(i,i+999);if(error)throw error;out=out.concat(data);if(data.length<1000)return out;i+=1000}}
 
+// Una entrada sigue "en curso" solo si es de hoy. Si es de otro día, quedó sin salida.
+const abierta=m=>!!m&&m.tipo==='entrada'&&dk(T(m.hora))===dk(Date.now());
 // Arma tramos entrada→salida a partir de marcaciones ordenadas
 function segs(ms){
   const out=[];let cur=null;
@@ -329,7 +331,7 @@ function segs(ms){
     if(m.tipo==='entrada'){if(cur)out.push(cur);cur={i:m,o:null}}
     else if(cur){cur.o=m;out.push(cur);cur=null}
   }
-  if(cur){cur.open=true;out.push(cur)}
+  if(cur){if(abierta(cur.i))cur.open=true;out.push(cur)}
   out.forEach((s,k)=>{if(!s.o&&!s.open)s.miss=true});
   return out;
 }
@@ -462,9 +464,9 @@ $('myAvisos').addEventListener('click',async e=>{
   toast('Aviso cancelado');loadMine();
 });
 function renderMine(){
-  const now=Date.now(),t0=sod(now),S=segs(myMarks),last=myMarks[myMarks.length-1],on=last&&last.tipo==='entrada';
+  const now=Date.now(),t0=sod(now),S=segs(myMarks),last=myMarks[myMarks.length-1],on=abierta(last),olvido=last&&last.tipo==='entrada'&&!on;
   const go_=$('go');go_.disabled=false;go_.textContent=on?'Marcar salida':'Marcar entrada';go_.classList.toggle('on',!!on);
-  $('status').innerHTML=on?'Trabajando desde <b>'+hm(T(last.hora))+'</b> · '+dur(now-T(last.hora)):(last?'Fuera. Última salida '+(dk(T(last.hora))===dk(now)?'':esc(fDay.format(T(last.hora)))+' ')+hm(T(last.hora)):'Todavía no marcaste. Tocá el botón al llegar.');
+  $('status').innerHTML=olvido?'<span style="color:var(--bad)">El '+esc(fDay.format(T(last.hora)))+' no marcaste la salida (entrada '+hm(T(last.hora))+'). Avisale a tu empleador.</span>':on?'Trabajando desde <b>'+hm(T(last.hora))+'</b> · '+dur(now-T(last.hora)):(last?'Fuera. Última salida '+(dk(T(last.hora))===dk(now)?'':esc(fDay.format(T(last.hora)))+' ')+hm(T(last.hora)):'Todavía no marcaste. Tocá el botón al llegar.');
   $('sHoy').textContent=dur(worked(S,t0,addDays(t0,1)));
   $('sSem').textContent=dur(worked(S,sow(now),addDays(sow(now),7)));
   $('sMes').textContent=dur(worked(S,som(now),addMonths(som(now),1)));
@@ -497,7 +499,7 @@ async function loadHoy(){
       if(!mh(e)&&!today.length)return '';
       const S=segs(ms),h=worked(S,t0,now),outs=today.filter(m=>m.en_puesto===false).length;o+=outs;
       let st;
-      if(last&&last.tipo==='entrada'){w++;st='<span class="pill work">Trabajando desde '+hm(T(last.hora))+'</span>'}
+      if(abierta(last)){w++;st='<span class="pill work">Trabajando desde '+hm(T(last.hora))+'</span>'}
       else if(today.length)st='<span class="pill off">Salió '+hm(T(last.hora))+'</span>';
       else{const a=ausDe(A,e.id,hoy);
         const av=a?null:avisoDe(A,e.id,hoy);
